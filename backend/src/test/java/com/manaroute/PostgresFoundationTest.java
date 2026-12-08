@@ -1,0 +1,140 @@
+package com.manaroute;
+
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.time.Duration;
+import java.time.ZoneId;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.UUID;
+
+import com.manaroute.config.ApplicationProperties;
+import jakarta.persistence.EntityManagerFactory;
+import org.hibernate.tool.schema.spi.SchemaManagementException;
+import org.junit.jupiter.api.Test;
+import org.springframework.boot.builder.SpringApplicationBuilder;
+import org.springframework.boot.web.server.servlet.context.ServletWebServerApplicationContext;
+import org.springframework.context.ConfigurableApplicationContext;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.core.userdetails.UserDetailsService;
+import org.testcontainers.junit.jupiter.Container;
+import org.testcontainers.junit.jupiter.Testcontainers;
+import org.testcontainers.postgresql.PostgreSQLContainer;
+import tools.jackson.databind.json.JsonMapper;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+@Testcontainers
+class PostgresFoundationTest {
+
+    @Container
+    private static final PostgreSQLContainer postgres = new PostgreSQLContainer("postgres:17")
+            .withDatabaseName("manaroute_foundation_test")
+            .withUsername("foundation_test")
+            .withPassword(UUID.randomUUID().toString());
+
+    @Test
+    void migratesFreshPostgresAndRestartsWithoutReapplyingTheFixture() {
+        try (var first = start("migration_check")) {
+            var jdbc = first.getBean(JdbcTemplate.class);
+            assertThat(jdbc.queryForObject("SHOW server_version_num", Integer.class))
+                    .isBetween(170000, 179999);
+            assertThat(jdbc.queryForObject("SELECT id FROM migration_check.foundation_probe", Long.class))
+                    .isEqualTo(1L);
+            assertSingleMigration(jdbc);
+
+            var entities = first.getBean(EntityManagerFactory.class);
+            assertThat(entities.getProperties().get("hibernate.hbm2ddl.auto")).isEqualTo("validate");
+            assertThat(entities.getMetamodel().entity(FoundationProbeEntity.class)).isNotNull();
+            assertThat(first.getBean(ApplicationProperties.class).presentationZone())
+                    .isEqualTo(ZoneId.of("Asia/Kolkata"));
+        }
+        try (var restarted = start("migration_check")) {
+            assertSingleMigration(restarted.getBean(JdbcTemplate.class));
+        }
+    }
+
+    @Test
+    void hibernateRejectsAnUnmigratedSchema() {
+        assertThatThrownBy(() -> start("missing_fixture", "--spring.flyway.enabled=false",
+                "--logging.level.org.springframework.boot.SpringApplication=OFF").close())
+                .hasRootCauseInstanceOf(SchemaManagementException.class)
+                .hasStackTraceContaining("missing table");
+    }
+
+    @Test
+    void publicHealthReturnsOnlyStatusAndOtherRequestsAreDenied() throws Exception {
+        try (var application = start("security_check", "--manaroute.presentation-zone=UTC");
+             var client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build()) {
+            assertThat(application.getBeansOfType(UserDetailsService.class)).isEmpty();
+            assertThat(application.getBean(ApplicationProperties.class).presentationZone())
+                    .isEqualTo(ZoneId.of("UTC"));
+
+            int port = ((ServletWebServerApplicationContext) application).getWebServer().getPort();
+            var health = request(client, port, "GET", "/actuator/health");
+            assertThat(health.statusCode()).isEqualTo(200);
+            var json = JsonMapper.builder().build();
+            assertThat(json.readTree(health.body())).isEqualTo(json.readTree("{\"status\":\"UP\"}"));
+
+            assertDenied(request(client, port, "GET", "/actuator/env"), json);
+            assertDenied(request(client, port, "GET", "/actuator/health/liveness"), json);
+            assertDenied(request(client, port, "GET", "/api/v1/bookings?secret=sample"), json);
+            assertDenied(request(client, port, "POST", "/actuator/health"), json);
+        }
+    }
+
+    private ConfigurableApplicationContext start(String schema, String... overrides) {
+        var args = new ArrayList<>(List.of(
+                "--server.port=0",
+                "--server.address=127.0.0.1",
+                "--spring.datasource.url=" + postgres.getJdbcUrl(),
+                "--spring.datasource.username=" + postgres.getUsername(),
+                "--spring.datasource.password=" + postgres.getPassword(),
+                "--spring.flyway.locations=classpath:db/foundation-test-migration",
+                "--spring.flyway.default-schema=" + schema,
+                "--spring.jpa.properties.hibernate.default_schema=" + schema
+        ));
+        Collections.addAll(args, overrides);
+        return new SpringApplicationBuilder(ManaRouteApplication.class).run(args.toArray(String[]::new));
+    }
+
+    private void assertSingleMigration(JdbcTemplate jdbc) {
+        assertThat(jdbc.queryForList("""
+                SELECT version, script, success
+                  FROM migration_check.flyway_schema_history
+                 WHERE version IS NOT NULL
+                """)).singleElement().satisfies(row -> {
+            assertThat(row).containsEntry("version", "1")
+                    .containsEntry("script", "V1__foundation_probe.sql")
+                    .containsEntry("success", true);
+        });
+    }
+
+    private HttpResponse<String> request(HttpClient client, int port, String method, String path)
+            throws Exception {
+        var request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + path))
+                .method(method, HttpRequest.BodyPublishers.noBody())
+                .timeout(Duration.ofSeconds(5))
+                .build();
+        return client.send(request, HttpResponse.BodyHandlers.ofString());
+    }
+
+    private void assertDenied(HttpResponse<String> response, JsonMapper json) {
+        assertThat(response.statusCode()).isEqualTo(403);
+        assertThat(response.headers().firstValue("Content-Type").orElseThrow())
+                .startsWith(MediaType.APPLICATION_PROBLEM_JSON_VALUE);
+        assertThat(response.headers().firstValue("Set-Cookie")).isEmpty();
+        var problem = json.readTree(response.body());
+        assertThat(problem.path("status").asInt()).isEqualTo(403);
+        assertThat(problem.path("code").asString()).isEqualTo("ACCESS_DENIED");
+        String traceId = problem.path("traceId").asString();
+        assertThat(UUID.fromString(traceId)).isNotNull();
+        assertThat(problem.path("instance").asString()).isEqualTo("urn:manaroute:request:" + traceId);
+        assertThat(response.body()).doesNotContain("secret", "StackTrace", "sample");
+    }
+}
