@@ -1,0 +1,73 @@
+# ==============================
+# ManaRoute - Git Ignore Rules
+# ==============================
+
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+!.env.*.example
+*.pem
+*.key
+*.p12
+*.jks
+secrets/
+
+# Java and Maven
+target/
+*.class
+*.jar
+*.war
+hs_err_pid*
+replay_pid*
+
+# Angular and Node.js
+node_modules/
+dist/
+.angular/
+coverage/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# IDE configurations
+.idea/
+*.iml
+.classpath
+.project
+.settings/
+.vscode/
+
+# Logs
+*.log
+logs/
+
+# Database files and backups
+postgres-data/
+*.dump
+*.backup
+*.sql.gz
+
+# Testing artifacts
+playwright-report/
+test-results/
+test-output/
+
+# Temporary files
+*.tmp
+*.swp
+*.swo
+*.zip
+.cache/
+
+# Postman local credentials
+*.local.postman_environment.json
+
+# Docker overrides
+compose.override.yaml
+docker-compose.override.yml
