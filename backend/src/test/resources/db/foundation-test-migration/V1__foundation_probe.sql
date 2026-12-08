@@ -1,5 +1,0 @@
-CREATE TABLE foundation_probe (
-    id BIGINT PRIMARY KEY
-);
-
-INSERT INTO foundation_probe (id) VALUES (1);

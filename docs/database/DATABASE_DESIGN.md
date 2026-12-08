@@ -1,6 +1,6 @@
 # PostgreSQL design — approved logical specification
 
-PostgreSQL 17, BIGINT identity, TIMESTAMPTZ/Instant UTC, NUMERIC(12,2)/BigDecimal, enum values with checks, Flyway and Hibernate validation. Use READ COMMITTED plus pessimistic locks. The [dictionary](DATA_DICTIONARY.md) defines 18 P0 tables and three deferred P1 tables. No executable migrations are provided.
+PostgreSQL 17, BIGINT identity, TIMESTAMPTZ/Instant UTC, NUMERIC(12,2)/BigDecimal, enum values with checks, Flyway and Hibernate validation. Use READ COMMITTED plus pessimistic locks. The [dictionary](DATA_DICTIONARY.md) defines 18 P0 tables and three deferred P1 tables. MR-BUILD-002 implements [V1 for identity and vehicles](../../backend/src/main/resources/db/migration/V1__identity_and_vehicles.sql).
 
 ## Integrity and history
 

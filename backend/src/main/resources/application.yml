@@ -5,6 +5,10 @@ spring:
     url: ${DB_URL}
     username: ${DB_USERNAME}
     password: ${DB_PASSWORD}
+    hikari:
+      data-source-properties:
+        # Constraint failures can include the entire rejected row in the server detail.
+        "[logServerErrorDetail]": false
   jpa:
     open-in-view: false
     show-sql: false

@@ -1,6 +1,6 @@
 # Requirements traceability and planned tests
 
-Story and acceptance IDs remain authoritative in [user stories](USER_STORIES.md) and [acceptance criteria](ACCEPTANCE_CRITERIA.md). P06 and P07 are the two scarcity observations. The earlier P06–007 reference contained a typo. All tests below are planned.
+Story and acceptance IDs remain authoritative in [user stories](USER_STORIES.md) and [acceptance criteria](ACCEPTANCE_CRITERIA.md). P06 and P07 are the two scarcity observations. The earlier P06–007 reference contained a typo. The tables describe planned coverage. MR-BUILD-002 verified the V1 portion of T-DB on PostgreSQL 17. See the [executed checks](../../evidence/04-test/MR-BUILD-002.md).
 
 | Problem / need | Functional requirement | User stories | Principal rules | Planned tests |
 | --- | --- | --- | --- | --- |

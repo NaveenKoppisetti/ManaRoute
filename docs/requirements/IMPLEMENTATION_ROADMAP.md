@@ -5,7 +5,7 @@ Scope: one fictional rural corridor with intermediate stops, both directions and
 | Days | Deliverable | Exit checks |
 | --- | --- | --- |
 | 1–3 | MR-BUILD-001 Spring Boot foundation and version pinning. Define local development and independent PostgreSQL verification. | Foundation checks below with genuine logs. |
-| 4–7 | Angular and CI foundation, first domain migrations, identity, operator admin provisioning, driver/vehicle approval and route versions. | T-AUTH, T-ROUTE and T-DB executed against PostgreSQL 17 where applicable. |
+| 4–7 | MR-BUILD-002 identity and vehicle persistence, Angular and CI foundation, identity services, operator admin provisioning, driver/vehicle approval and route versions. | T-AUTH, T-ROUTE and T-DB executed against PostgreSQL 17 where applicable. |
 | 8–14 | Trip schedule/confirm, OD fares, discovery, quotes, reservations, manifest, stop operations, walk-ins and exceptions. | T-SCHED, T-DISC, T-FARE, T-CAP, T-BOOK and T-STOP, including contention and rollback. |
 | 15–19 | Read-only demand groups, driver commitment, offers, expiry, atomic acceptance, admin fares and reports. | T-DEMAND includes competing offers, same effective expiry and matched outcomes. |
 | 20–23 | P0 OpenAPI/Postman, Playwright, mobile/accessibility, ten-client warm p95 and separate cold results. Prove full-stack local fallback. Verify cloud provider conditions and both live endpoints only when authorized. | Record T-API, T-E2E and T-RELEASE output, settings summary and local fallback instructions. |
@@ -40,3 +40,9 @@ The Actuator health probe is operational and outside the 65 product API operatio
 2. Tests start isolated PostgreSQL 17, apply a test-only Flyway fixture, restart cleanly and show expected migration history with Hibernate validation enabled. Confirm no schema auto-update and no production data touched. Run with `./mvnw -B -ntp verify` and capture actual test names/results.
 3. Against a separately provisioned disposable database with environment inputs supplied, use `./mvnw spring-boot:run`, then `curl --fail --silent --show-error http://127.0.0.1:8080/actuator/health` for status UP with no sensitive details. No verification is claimed from this planning task.
 4. MockMvc tests verify approved health access, default-deny behavior, safe problem details and stable codes at the relevant boundary. Record dependencies, environment prerequisites, results and limitations. Keep public product routes, credentials and unnecessary P1 dependencies out of the foundation.
+
+## MR-BUILD-002 — Identity and vehicle database foundation
+
+V1 implements the first three domain tables and their JPA mappings and repositories. This increment covers the V1 portion of T-DB. See [build evidence](../../evidence/03-build/MR-BUILD-002.md), [test evidence](../../evidence/04-test/MR-BUILD-002.md) and [review evidence](../../evidence/05-review/MR-BUILD-002.md).
+
+The next proposed increment is identity application services and authentication following PD-08, with separate developer authorization and T-AUTH verification. Driver/vehicle approval and trip eligibility checks also require their owning application services.

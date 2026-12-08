@@ -9,13 +9,17 @@ import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 import com.manaroute.config.ApplicationProperties;
+import fixtures.manaroute.FoundationProbeEntity;
 import jakarta.persistence.EntityManagerFactory;
 import org.hibernate.tool.schema.spi.SchemaManagementException;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.builder.SpringApplicationBuilder;
+import org.springframework.boot.persistence.autoconfigure.EntityScan;
+import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.web.server.servlet.context.ServletWebServerApplicationContext;
 import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.http.MediaType;
@@ -40,13 +44,23 @@ class PostgresFoundationTest {
 
     @Test
     void migratesFreshPostgresAndRestartsWithoutReapplyingTheFixture() {
+        List<Map<String, Object>> installedMigrations;
         try (var first = start("migration_check")) {
             var jdbc = first.getBean(JdbcTemplate.class);
             assertThat(jdbc.queryForObject("SHOW server_version_num", Integer.class))
                     .isBetween(170000, 179999);
             assertThat(jdbc.queryForObject("SELECT id FROM migration_check.foundation_probe", Long.class))
                     .isEqualTo(1L);
-            assertSingleMigration(jdbc);
+            installedMigrations = migrationHistory(jdbc);
+            assertThat(installedMigrations).satisfiesExactly(
+                    production -> assertThat(production)
+                            .containsEntry("version", "1")
+                            .containsEntry("script", "V1__identity_and_vehicles.sql")
+                            .containsEntry("success", true),
+                    fixture -> assertThat(fixture)
+                            .containsEntry("version", null)
+                            .containsEntry("script", "R__foundation_probe.sql")
+                            .containsEntry("success", true));
 
             var entities = first.getBean(EntityManagerFactory.class);
             assertThat(entities.getProperties().get("hibernate.hbm2ddl.auto")).isEqualTo("validate");
@@ -55,7 +69,7 @@ class PostgresFoundationTest {
                     .isEqualTo(ZoneId.of("Asia/Kolkata"));
         }
         try (var restarted = start("migration_check")) {
-            assertSingleMigration(restarted.getBean(JdbcTemplate.class));
+            assertThat(migrationHistory(restarted.getBean(JdbcTemplate.class))).isEqualTo(installedMigrations);
         }
     }
 
@@ -95,24 +109,22 @@ class PostgresFoundationTest {
                 "--spring.datasource.url=" + postgres.getJdbcUrl(),
                 "--spring.datasource.username=" + postgres.getUsername(),
                 "--spring.datasource.password=" + postgres.getPassword(),
-                "--spring.flyway.locations=classpath:db/foundation-test-migration",
+                "--spring.flyway.locations=classpath:db/migration,classpath:db/foundation-test-migration",
                 "--spring.flyway.default-schema=" + schema,
                 "--spring.jpa.properties.hibernate.default_schema=" + schema
         ));
         Collections.addAll(args, overrides);
-        return new SpringApplicationBuilder(ManaRouteApplication.class).run(args.toArray(String[]::new));
+        return new SpringApplicationBuilder(ManaRouteApplication.class, ProbeConfiguration.class)
+                .run(args.toArray(String[]::new));
     }
 
-    private void assertSingleMigration(JdbcTemplate jdbc) {
-        assertThat(jdbc.queryForList("""
-                SELECT version, script, success
+    private List<Map<String, Object>> migrationHistory(JdbcTemplate jdbc) {
+        return jdbc.queryForList("""
+                SELECT installed_rank, version, script, checksum, installed_on, success
                   FROM migration_check.flyway_schema_history
-                 WHERE version IS NOT NULL
-                """)).singleElement().satisfies(row -> {
-            assertThat(row).containsEntry("version", "1")
-                    .containsEntry("script", "V1__foundation_probe.sql")
-                    .containsEntry("success", true);
-        });
+                 WHERE type = 'SQL'
+                 ORDER BY installed_rank
+                """);
     }
 
     private HttpResponse<String> request(HttpClient client, int port, String method, String path)
@@ -136,5 +148,10 @@ class PostgresFoundationTest {
         assertThat(UUID.fromString(traceId)).isNotNull();
         assertThat(problem.path("instance").asString()).isEqualTo("urn:manaroute:request:" + traceId);
         assertThat(response.body()).doesNotContain("secret", "StackTrace", "sample");
+    }
+
+    @TestConfiguration(proxyBeanMethods = false)
+    @EntityScan(basePackageClasses = {ManaRouteApplication.class, FoundationProbeEntity.class})
+    static class ProbeConfiguration {
     }
 }
