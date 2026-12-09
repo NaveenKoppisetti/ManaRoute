@@ -14,6 +14,7 @@ import java.util.UUID;
 
 import com.manaroute.config.ApplicationProperties;
 import fixtures.manaroute.FoundationProbeEntity;
+import fixtures.manaroute.JwtTestKeys;
 import jakarta.persistence.EntityManagerFactory;
 import org.hibernate.tool.schema.spi.SchemaManagementException;
 import org.junit.jupiter.api.Test;
@@ -99,6 +100,9 @@ class PostgresFoundationTest {
             assertDenied(request(client, port, "GET", "/actuator/health/liveness"), json);
             assertDenied(request(client, port, "GET", "/api/v1/bookings?secret=sample"), json);
             assertDenied(request(client, port, "POST", "/actuator/health"), json);
+            assertThat(request(client, port, "GET", "/api/v1/users/me").statusCode()).isEqualTo(401);
+            assertThat(request(client, port, "POST", "/api/v1/auth/login").statusCode()).isEqualTo(400);
+            assertDenied(request(client, port, "POST", "/api/v1/auth/register/admin"), json);
         }
     }
 
@@ -113,6 +117,7 @@ class PostgresFoundationTest {
                 "--spring.flyway.default-schema=" + schema,
                 "--spring.jpa.properties.hibernate.default_schema=" + schema
         ));
+        args.addAll(JwtTestKeys.ARGUMENTS);
         Collections.addAll(args, overrides);
         return new SpringApplicationBuilder(ManaRouteApplication.class, ProbeConfiguration.class)
                 .run(args.toArray(String[]::new));

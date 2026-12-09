@@ -74,6 +74,10 @@ public class UserAccount {
         return fullName;
     }
 
+    public void rename(String fullName) {
+        this.fullName = Objects.requireNonNull(fullName);
+    }
+
     public String getEmail() {
         return email;
     }
@@ -84,6 +88,10 @@ public class UserAccount {
 
     public String getPhone() {
         return phone;
+    }
+
+    public void changePhone(String phone) {
+        this.phone = phone;
     }
 
     public UserRole getRole() {

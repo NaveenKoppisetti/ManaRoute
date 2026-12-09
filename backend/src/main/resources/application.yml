@@ -25,6 +25,7 @@ spring:
 
 server:
   port: ${SERVER_PORT:8080}
+  forward-headers-strategy: none
   error:
     include-exception: false
     include-message: never
@@ -53,3 +54,28 @@ logging:
 
 manaroute:
   presentation-zone: ${APP_TIMEZONE:Asia/Kolkata}
+  cors-origins: ${FRONTEND_URL:}
+  jwt:
+    issuer: ${JWT_ISSUER:}
+    audience: ${JWT_AUDIENCE:}
+    algorithm: ${JWT_ALGORITHM:HS256}
+    active-key-id: ${JWT_ACTIVE_KEY_ID:}
+    verification-keys: ${JWT_VERIFICATION_KEYS:}
+    lifetime: ${JWT_LIFETIME:30m}
+  throttle:
+    max-keys-per-bucket: ${AUTH_MAX_KEYS_PER_BUCKET:10000}
+    login-ip-limit: ${AUTH_LOGIN_IP_LIMIT:30}
+    login-account-limit: ${AUTH_LOGIN_ACCOUNT_LIMIT:10}
+    login-window: ${AUTH_LOGIN_WINDOW:5m}
+    registration-ip-limit: ${AUTH_REGISTRATION_IP_LIMIT:10}
+    registration-account-limit: ${AUTH_REGISTRATION_ACCOUNT_LIMIT:3}
+    registration-window: ${AUTH_REGISTRATION_WINDOW:15m}
+
+---
+spring:
+  config:
+    activate:
+      on-profile: dev
+
+manaroute:
+  cors-origins: ${FRONTEND_URL:http://localhost:4200}

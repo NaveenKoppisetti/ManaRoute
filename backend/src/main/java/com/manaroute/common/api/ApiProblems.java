@@ -23,6 +23,22 @@ public final class ApiProblems {
                     ? new Description("VALIDATION_FAILED", "The request could not be processed.")
                     : new Description("INTERNAL_ERROR", "An unexpected error occurred.");
         };
+        return create(status, description);
+    }
+
+    public static ProblemDetail forCode(HttpStatusCode status, String code) {
+        return switch (code) {
+            case "INVALID_CREDENTIALS" -> create(status, new Description(code, "The email or password is incorrect."));
+            case "INVALID_TOKEN" -> create(status, new Description(code, "The bearer token is invalid."));
+            case "TOKEN_EXPIRED" -> create(status, new Description(code, "The bearer token has expired."));
+            case "EMAIL_ALREADY_EXISTS" -> create(status, new Description(code, "The email is already registered."));
+            case "VEHICLE_ALREADY_EXISTS" -> create(status, new Description(code, "The vehicle is already registered."));
+            case "RETRYABLE_TRANSACTION" -> create(status, new Description(code, "Retry the operation."));
+            default -> forStatus(status);
+        };
+    }
+
+    private static ProblemDetail create(HttpStatusCode status, Description description) {
         String traceId = UUID.randomUUID().toString();
         var problem = ProblemDetail.forStatusAndDetail(status, description.detail());
         problem.setType(URI.create("urn:manaroute:problem:" + description.code().toLowerCase(Locale.ROOT)

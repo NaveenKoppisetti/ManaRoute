@@ -1,6 +1,6 @@
-# ManaRoute backend foundation
+# ManaRoute backend
 
-MR-BUILD-001 established the Spring Boot foundation and its public health probe. MR-BUILD-002 adds identity, driver profile and vehicle persistence. Passenger, driver and admin workflows and product API routes are future increments. See the [approved baseline](../docs/decisions/APPROVED_TECHNICAL_BASELINE.md).
+MR-BUILD-001 established the Spring Boot foundation. MR-BUILD-002 added V1 identity and vehicle persistence. MR-BUILD-003 adds passenger and driver registration, JWT login, self profiles and an operator command to provision the first administrator. See the [approved baseline](../docs/decisions/APPROVED_TECHNICAL_BASELINE.md), [OpenAPI contract](../docs/api/identity.openapi.yaml) and [Postman collection](../tests/postman/MR-BUILD-003.postman_collection.json).
 
 ## Toolchain and configuration
 
@@ -10,10 +10,19 @@ Use Java 21 and the checked-in Maven 3.9.11 wrapper. Spring Boot 4.2.0 manages d
 | --- | --- |
 | APP_NAME | Spring application name, default ManaRoute. |
 | SERVER_PORT | HTTP port, default 8080. |
-| SPRING_PROFILES_ACTIVE | Standard Spring profile selection; no additional foundation profiles are required. |
+| SPRING_PROFILES_ACTIVE | Use `dev` for the local Angular origin default. Use `prod` in live environments to require explicit HTTPS origins. |
 | DB_URL | JDBC URL for the intended PostgreSQL database. Keep credentials out of the URL. |
 | DB_USERNAME / DB_PASSWORD | Required runtime database credentials. |
 | APP_TIMEZONE | Presentation zone, default Asia/Kolkata. JSON formatting and Hibernate JDBC timestamps use UTC. |
+| JWT_ISSUER / JWT_AUDIENCE | Required exact values. Use a distinct issuer in each environment. |
+| JWT_ALGORITHM | Explicit HS256 default. Startup rejects other values in this increment. |
+| JWT_ACTIVE_KEY_ID | Required case-sensitive signing key ID from the verification map. Allowed characters are ASCII letters, digits, dot, hyphen and underscore, with a maximum of 64 characters. |
+| JWT_VERIFICATION_KEYS | Required comma-separated `kid=base64` entries with no spaces and at most eight distinct IDs. Generate at least 32 cryptographically random bytes for each key and use standard Base64. Startup rejects obvious placeholder or undersized material and an unlisted active key. Length and byte diversity are screening checks. Operators must generate keys with a cryptographically secure random source. |
+| JWT_LIFETIME | Defaults to 30 minutes. Accepts whole seconds up to that limit, for example `15m`. The verifier caps the accepted lifetime at 1800 seconds to support overlap with previously issued tokens. |
+| FRONTEND_URL | Exact Angular origin or comma-separated origins. Defaults to `http://localhost:4200` only under `dev`. Set `SPRING_PROFILES_ACTIVE=prod` in production with an explicit allowlist of approved HTTPS origins. |
+| AUTH_LOGIN_IP_LIMIT / AUTH_LOGIN_ACCOUNT_LIMIT / AUTH_LOGIN_WINDOW | Defaults to 30 per connection IP and 10 per normalized email per five minutes. |
+| AUTH_REGISTRATION_IP_LIMIT / AUTH_REGISTRATION_ACCOUNT_LIMIT / AUTH_REGISTRATION_WINDOW | Defaults to 10 per connection IP and three per normalized email per 15 minutes across both registration endpoints. |
+| AUTH_MAX_KEYS_PER_BUCKET | Defaults to 10,000 entries per bucket, with four independent buckets. |
 
 Provide the DB settings via the process environment. Spring does not load the repository's confidential environment file. Use a disposable PostgreSQL 17 database for verification. Flyway reads `classpath:db/migration`, Hibernate uses `ddl-auto=validate`, and Flyway clean, open-in-view and SQL logging are disabled.
 
@@ -29,19 +38,76 @@ V1 uses generated-always BIGINT keys, TIMESTAMPTZ, INTEGER capacity, VARCHAR(16)
 
 `UserAccountRepository`, `DriverProfileRepository` and `VehicleRepository` provide creation and scoped lookups. JPA maps references as lazy associations and uses PostgreSQL-generated Hibernate timestamps for inserts and mapped updates. Call the pessimistic lookups inside the transaction that owns the operation. Acquire profile locks before vehicle locks, in ascending ID order within each type. See the [lock matrix](../docs/architecture/TRANSACTION_AND_LOCK_MATRIX.md).
 
-Future application services own input validation and canonicalization, BCrypt, checking that the linked user is a driver and the approver an authorized administrator, and authorizing approval, availability and verification transitions. They also enforce authenticated vehicle ownership, verified permitted capacity and trip eligibility under the appropriate locks. V1 foreign keys verify row existence. See the [database ownership map](../docs/database/DATABASE_DESIGN.md#cross-record-constraint-and-owner-map) and [authorization matrix](../docs/api/AUTHORIZATION_MATRIX.md).
+Registration inserts the user, then the profile and vehicle for a driver. One transaction owns each registration. BCrypt hashing happens within that transaction and adds to its duration. PostgreSQL arbitrates concurrent duplicates through `uq_users_email` and `uq_vehicles_registration`. After rollback the API maps those constraints to specific 409 problems. A new driver and vehicle have active flags and pending approval and verification, with driver availability disabled. The submitted capacity is pending independent verification. Self-profile PATCH uses the current account's row lock while applying field-level updates. Approval, verified capacity and trip eligibility belong to their respective future services. See the [database ownership map](../docs/database/DATABASE_DESIGN.md#cross-record-constraint-and-owner-map) and [authorization matrix](../docs/api/AUTHORIZATION_MATRIX.md).
 
 ## PostgreSQL test isolation
 
-`PostgresIdentityVehicleTest` starts disposable PostgreSQL 17 with the default production migration path and entity scan. `PostgresFoundationTest` uses a separate Testcontainers database and explicitly adds the test-only migration location and probe entity scan. The repeatable `R__foundation_probe.sql` runs after versioned migrations, so its version cannot collide with production V1 or later versions. The probe entity lives outside the production entity scan. Both suites use Hibernate validation during normal startup and neither test fixture is in the production JAR.
+`PostgresAuthTest` exercises the HTTP security chain, constraint races, onboarding rollback and operator provisioning on disposable PostgreSQL 17. `PostgresIdentityVehicleTest` starts a separate disposable PostgreSQL 17 instance with the default production migration path and entity scan. `PostgresFoundationTest` uses a separate Testcontainers database and explicitly adds the test-only migration location and probe entity scan. The repeatable `R__foundation_probe.sql` runs after versioned migrations, so its version cannot collide with production V1 or later versions. The probe entity lives outside the production entity scan. All integration suites use Hibernate validation during normal startup. The probe fixture and JWT test settings are absent from the production JAR.
 
-## Security and errors
+## Identity API
 
-Only `GET /actuator/health` is public. It returns `{"status":"UP"}` when healthy and omits component details. Every other request is denied. The foundation has no default user, login method, session state, or approved writable route. The stateless foundation disables CSRF and logout. The authentication increment will add bearer validation and explicit resource permissions before opening any product route.
+| Request | Access and successful response |
+| --- | --- |
+| POST /api/v1/auth/register/passenger | Public and throttled. 201 UserResponse with a self-profile Location. |
+| POST /api/v1/auth/register/driver | Public and throttled. 201 DriverRegistrationResponse with nested user, driver and vehicle DTOs and a self-profile Location. |
+| POST /api/v1/auth/login | Public and throttled. 200 AuthResponse with the access token, Bearer token type, lifetime and user summary. |
+| GET /api/v1/users/me | 200 UserResponse for the authenticated account. |
+| PATCH /api/v1/users/me | 200 UserResponse after updating at least one of `fullName` and `phone`. An absent field keeps its value and explicit `phone: null` clears the phone. |
+| GET /actuator/health | Public operational status. The healthy response is `{"status":"UP"}`. |
 
-Security denials and application errors use an RFC 9457 problem with a stable code and a generated trace ID. Application problems suppress rejected input, internal messages, and stack traces. For unexpected failures, the log records the correlation ID and exception type for investigation.
+The identity endpoints use bounded JSON bodies up to 8192 bytes. The mapper rejects unknown fields, duplicate properties, trailing JSON values and incompatible token types. Validation covers full name (1–100 characters), normalized email (valid format and up to 254 characters), optional phone (up to 32 characters, including blank strings), registration (up to 32 characters after normalization) and positive integer capacity. Java checks well-formed Unicode and counts code points. Parameterized PostgreSQL queries normalize email with `lower` and registration with `upper` using the database's locale and V1's exact trim set (ASCII space, tab, LF, CR, FF and vertical tab). Internal separators are preserved. The IDs in responses, including nested IDs, are decimal strings.
 
-The PostgreSQL JDBC connection omits server error details from exception messages because constraint failures can include rejected row values such as credential hashes.
+Spring Security BCrypt cost 12 generates a fresh salt for each password. Validation counts at least eight Unicode code points and allows at most 72 UTF-8 bytes. Password input is matched exactly, including whitespace. Unknown accounts use a dummy BCrypt hash of the same cost. Wrong passwords, unknown accounts and inactive accounts share the generic `INVALID_CREDENTIALS` response.
+
+The Spring Security resource server uses its managed Nimbus encoder and decoder with pinned HS256. Tokens contain `kid`, exact issuer and audience, a positive decimal-string BIGINT subject, issued-at and expiration. Validation rejects numeric subject claims, requires an expiry strictly after issuance and caps that interval at 1800 seconds. The decoder checks the whole-second timestamp format used by ManaRoute before conversion and rejects future not-before timestamps. Expiry has zero skew, so production requires reliable host clock synchronization. The authenticated principal and authorities come from a fresh active-account lookup. Deactivation takes effect on subsequent protected requests. Tokens travel only in the Authorization bearer header. The service uses stateless security, disables form login, HTTP Basic, request caching and cookie-based authentication, and denies other operation/method pairs. Extend both the bearer matcher and endpoint authorization when introducing a new protected operation. Keep tokens in application memory on the client. See [Spring Security JWT support](https://docs.spring.io/spring-security/reference/servlet/oauth2/resource-server/jwt.html).
+
+Authentication results, private profiles and API problems use no-store. RFC 9457 problems distinguish missing or invalid authentication (401), access denials (403), conflicts (409) and throttling (429). Recognized connectivity and transaction-start failures use 503 TEMPORARILY_UNAVAILABLE. Lock and retryable transaction conflicts use 503 RETRYABLE_TRANSACTION. Problems include a safe trace ID. Full request-lifecycle correlation remains a future improvement. PostgreSQL JDBC suppresses rejected-row detail, and unexpected API errors log the safe trace ID and exception type. Keep credential, request-body and token logging disabled.
+
+Configured origins can preflight only the supported identity paths and methods. They may use Content-Type, Authorization and Idempotency-Key, and read Location and Retry-After. Cross-origin requests do not use credentials. Use HTTPS for live traffic and keep trusted-proxy forwarding disabled until the actual proxy chain is approved and verified.
+
+The limiter checks the socket address before parsing JSON and checks the normalized email before BCrypt work. A fixed window starts on the first attempt for a key. The limiter expires entries on subsequent access and returns 429 with Retry-After. A saturated bucket can temporarily deny new legitimate identifiers until an entry expires. A backward clock adjustment cannot shorten an active window. Account buckets store pseudonymous SHA-256 email digests in memory. Counters reset on restart, are shared by users behind one source IP and are local to a single instance. A reverse proxy can make clients share its connection address. Do not enable forwarded headers to bypass that behavior without verifying deployment trust.
+
+## Local runtime secrets and JWT rotation
+
+Use a disposable PostgreSQL 17 database for verification. In a local zsh session, export its DB_URL and DB_USERNAME, then read DB_PASSWORD from a hidden prompt or use a secrets manager. Disable shell tracing before handling secret values. The following settings create a local key without displaying it or placing its value in shell history. Spring reads the process environment. The repository example contains placeholders.
+
+~~~zsh
+set +x
+read -rs 'DB_PASSWORD?Disposable database password: '
+printf '\n'
+export DB_PASSWORD
+export SPRING_PROFILES_ACTIVE=dev
+export JWT_ISSUER=urn:manaroute:local JWT_AUDIENCE=manaroute-api JWT_ALGORITHM=HS256
+export JWT_ACTIVE_KEY_ID=local-v1
+export JWT_VERIFICATION_KEYS="$JWT_ACTIVE_KEY_ID=$(openssl rand -base64 32)"
+~~~
+
+For live configuration, inject the key map and database inputs from the authorized runtime secret store. Use a stable environment-specific issuer and audience. Rotate using a new independently generated key and ID.
+
+1. Load the new verification key while the previous key ID is active, then restart the application with both keys configured.
+2. Switch the active signing ID and restart with both verification keys still present. Record the last previous-key issuance time.
+3. Retain the previous key for at least 30 minutes from its last issuance at zero skew. Remove it from the map and restart. For a suspected compromise, remove it immediately, replace the active ID if needed and require reauthentication.
+
+## First administrator
+
+Use a protected operator shell or one-shot job with the intended database and JWT settings already supplied. The command runs with no HTTP listener. Its database role must be able to lock the users table and write the account. Inject `BOOTSTRAP_ADMIN_EMAIL` and `BOOTSTRAP_ADMIN_PASSWORD` for the command only. Email is normalized as in registration and the supplied password must pass the same validation.
+
+For example, from the backend directory in zsh, use a subshell to remove the one-shot inputs when it exits. For verification, use fictional inputs on a disposable database.
+
+~~~zsh
+(
+  set +x
+  read -r 'BOOTSTRAP_ADMIN_EMAIL?Administrator email: '
+  read -rs 'BOOTSTRAP_ADMIN_PASSWORD?Initial password: '
+  printf '\n'
+  export BOOTSTRAP_ADMIN_EMAIL BOOTSTRAP_ADMIN_PASSWORD
+  java -jar target/manaroute-backend-0.1.0-SNAPSHOT.jar provision-first-admin
+)
+~~~
+
+The READ COMMITTED transaction takes `LOCK TABLE users IN EXCLUSIVE MODE` before checking for an existing administrator or email. A new account's BCrypt hash is computed while the lock is held. The initial active account uses the display name Administrator, which the account can change through its self profile. A repeat succeeds for the same normalized account and preserves its original credentials and active state. An inactive administrator remains inactive. A different administrator or existing passenger/driver email causes the command to fail. Normal service startup does not register the command service. Remove any external secret-store bindings and one-shot job configuration after successful provisioning. See [PostgreSQL 17 table locking](https://www.postgresql.org/docs/17/sql-lock.html).
+
+Successful creation emits a credential-free application log after commit. Durable audit recording depends on V7's approved `audit_logs` table and remains open. The proposed V7 follow-up is to insert the bootstrap audit event in the same transaction as future first-admin creation. If provisioning predates V7, reconcile it through an explicitly dated operator attestation if approved. An attestation must use its actual recording time.
 
 ## Resolved versions
 
@@ -49,7 +115,7 @@ The PostgreSQL JDBC connection omits server error details from exception message
 | --- | --- |
 | Java | Compiler release 21, verified on OpenJDK 21.0.9 |
 | Maven | Wrapper 3.3.4, Maven runtime 3.9.11 |
-| Spring | Boot 4.2.0, Framework 7.1.0, Security 7.2.0 |
+| Spring | Boot 4.2.0, Framework 7.1.0, Security 7.2.0 with OAuth2 Resource Server, Nimbus JOSE+JWT 10.9.1 |
 | Persistence | Hibernate ORM 7.4.15.Final, Hibernate Validator 9.1.6.Final, PostgreSQL JDBC 42.7.14, Flyway and PostgreSQL extension 12.11.0 |
 | Test and servlet | Testcontainers 2.0.5, JUnit 6.1.3, Mockito 5.24.0, Tomcat 11.0.27 |
 | Test database | PostgreSQL 17.12 from the postgres:17 image |
@@ -67,7 +133,7 @@ java -version
 jar tf target/manaroute-backend-0.1.0-SNAPSHOT.jar | rg 'db/migration|foundation_probe|FoundationProbeEntity'
 ~~~
 
-Supply the disposable database settings through the process environment before starting the JAR.
+Supply disposable database and JWT settings before starting the JAR. Use the local secret procedure above.
 
 ~~~sh
 java -jar target/manaroute-backend-0.1.0-SNAPSHOT.jar
@@ -75,4 +141,4 @@ curl --fail --silent --show-error http://127.0.0.1:8080/actuator/health
 curl --silent --show-error -i http://127.0.0.1:8080/actuator/env
 ~~~
 
-Run the HTTP commands from a second terminal. Expect HTTP 200 with `{"status":"UP"}` for health and HTTP 403 for the denied path. Inspect `public.flyway_schema_history` and `information_schema.tables` in the disposable database, then restart the JAR against that database and confirm the same successful V1 history row. See the [MR-BUILD-002 test evidence](../evidence/04-test/MR-BUILD-002.md).
+Run the HTTP commands from a second terminal. Expect HTTP 200 with `{"status":"UP"}` for health and HTTP 403 for the denied path. Inspect `public.flyway_schema_history` and `information_schema.tables` in the disposable database, then restart the JAR against that database and confirm the same successful V1 history row. Run the [Postman collection](../tests/postman/MR-BUILD-003.postman_collection.json) in the collection runner with local fictional variables, a fresh disposable database and a generated test signing key. See the [MR-BUILD-003 test evidence](../evidence/04-test/MR-BUILD-003.md).

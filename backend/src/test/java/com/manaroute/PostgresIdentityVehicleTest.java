@@ -1,6 +1,7 @@
 package com.manaroute;
 
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -15,6 +16,7 @@ import com.manaroute.vehicle.Vehicle;
 import com.manaroute.vehicle.VehicleRepository;
 import com.manaroute.vehicle.VehicleType;
 import com.manaroute.vehicle.VerificationStatus;
+import fixtures.manaroute.JwtTestKeys;
 import jakarta.persistence.EntityManagerFactory;
 import org.junit.jupiter.api.Test;
 import org.postgresql.util.PSQLException;
@@ -74,6 +76,7 @@ class PostgresIdentityVehicleTest {
         registry.add("spring.datasource.url", postgres::getJdbcUrl);
         registry.add("spring.datasource.username", postgres::getUsername);
         registry.add("spring.datasource.password", postgres::getPassword);
+        JwtTestKeys.configure(registry);
     }
 
     @Test
@@ -135,12 +138,15 @@ class PostgresIdentityVehicleTest {
     @Test
     void subsequentApplicationStartupKeepsTheSameMigrationHistory() {
         var history = migrationHistory(jdbc);
-        try (var restarted = new SpringApplicationBuilder(ManaRouteApplication.class).run(
+        var arguments = new ArrayList<>(JwtTestKeys.ARGUMENTS);
+        arguments.addAll(List.of(
                 "--server.port=0",
                 "--server.address=127.0.0.1",
                 "--spring.datasource.url=" + postgres.getJdbcUrl(),
                 "--spring.datasource.username=" + postgres.getUsername(),
-                "--spring.datasource.password=" + postgres.getPassword())) {
+                "--spring.datasource.password=" + postgres.getPassword()));
+        try (var restarted = new SpringApplicationBuilder(ManaRouteApplication.class)
+                .run(arguments.toArray(String[]::new))) {
             assertThat(migrationHistory(restarted.getBean(JdbcTemplate.class))).isEqualTo(history);
         }
     }

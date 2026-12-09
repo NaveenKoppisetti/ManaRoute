@@ -5,7 +5,7 @@ Scope: one fictional rural corridor with intermediate stops, both directions and
 | Days | Deliverable | Exit checks |
 | --- | --- | --- |
 | 1–3 | MR-BUILD-001 Spring Boot foundation and version pinning. Define local development and independent PostgreSQL verification. | Foundation checks below with genuine logs. |
-| 4–7 | MR-BUILD-002 identity and vehicle persistence, Angular and CI foundation, identity services, operator admin provisioning, driver/vehicle approval and route versions. | T-AUTH, T-ROUTE and T-DB executed against PostgreSQL 17 where applicable. |
+| 4–7 | MR-BUILD-002 identity and vehicle persistence, MR-BUILD-003 identity services and operator provisioning, then Angular and CI foundation, driver/vehicle approval and route versions. | T-AUTH, T-ROUTE and T-DB executed against PostgreSQL 17 where applicable. |
 | 8–14 | Trip schedule/confirm, OD fares, discovery, quotes, reservations, manifest, stop operations, walk-ins and exceptions. | T-SCHED, T-DISC, T-FARE, T-CAP, T-BOOK and T-STOP, including contention and rollback. |
 | 15–19 | Read-only demand groups, driver commitment, offers, expiry, atomic acceptance, admin fares and reports. | T-DEMAND includes competing offers, same effective expiry and matched outcomes. |
 | 20–23 | P0 OpenAPI/Postman, Playwright, mobile/accessibility, ten-client warm p95 and separate cold results. Prove full-stack local fallback. Verify cloud provider conditions and both live endpoints only when authorized. | Record T-API, T-E2E and T-RELEASE output, settings summary and local fallback instructions. |
@@ -45,4 +45,10 @@ The Actuator health probe is operational and outside the 65 product API operatio
 
 V1 implements the first three domain tables and their JPA mappings and repositories. This increment covers the V1 portion of T-DB. See [build evidence](../../evidence/03-build/MR-BUILD-002.md), [test evidence](../../evidence/04-test/MR-BUILD-002.md) and [review evidence](../../evidence/05-review/MR-BUILD-002.md).
 
-The next proposed increment is identity application services and authentication following PD-08, with separate developer authorization and T-AUTH verification. Driver/vehicle approval and trip eligibility checks also require their owning application services.
+## MR-BUILD-003 — Identity and JWT authentication
+
+**Status** — Independently verified on 9 December 2026 and ready for developer commit review. Publication is pending.
+
+Implements the five identity operations, current-account authorization, bounded single-instance throttling and the operator-only first-administrator command on V1. See the [backend guide](../../backend/README.md) and [build](../../evidence/03-build/MR-BUILD-003.md), [test](../../evidence/04-test/MR-BUILD-003.md) and [review](../../evidence/05-review/MR-BUILD-003.md) evidence.
+
+The developer independently passed all 50 automated tests, started the packaged JAR on disposable PostgreSQL, verified all five business operations and seven planned negative cases in Postman, and confirmed V1 and persisted data integrity. This verifies the identity portion of T-AUTH and the covered T-API and T-DB checks. Driver and vehicle onboarding, approval, verification and their owner and admin authorization checks belong to subsequent increments. Durable V7 audit recording, comprehensive dependency vulnerability scanning and the full P0 performance workload remain pending. Production operational security remains a release gate, and Mockito dynamic agent compatibility remains a maintenance item. See the [independent verification](../../evidence/04-test/MR-BUILD-003.md#independent-developer-acceptance) and [open items](../../evidence/05-review/MR-BUILD-003.md#remaining-release-gates-and-maintenance).

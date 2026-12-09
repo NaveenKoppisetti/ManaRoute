@@ -1,6 +1,8 @@
 # Requirements traceability and planned tests
 
-Story and acceptance IDs remain authoritative in [user stories](USER_STORIES.md) and [acceptance criteria](ACCEPTANCE_CRITERIA.md). P06 and P07 are the two scarcity observations. The earlier P06–007 reference contained a typo. The tables describe planned coverage. MR-BUILD-002 verified the V1 portion of T-DB on PostgreSQL 17. See the [executed checks](../../evidence/04-test/MR-BUILD-002.md).
+Story and acceptance IDs remain authoritative in [user stories](USER_STORIES.md) and [acceptance criteria](ACCEPTANCE_CRITERIA.md). P06 and P07 are the two scarcity observations. The earlier P06–007 reference contained a typo. The tables describe planned coverage. MR-BUILD-002 verified the V1 portion of T-DB on PostgreSQL 17. See the [V1 checks](../../evidence/04-test/MR-BUILD-002.md). MR-BUILD-003 verified registration, JWT and current-account checks, self-profile permissions, throttling, CORS and operator bootstrap, including PostgreSQL races. Driver and vehicle approval, resource-specific authorization and durable audit coverage remain open. See the [identity checks](../../evidence/04-test/MR-BUILD-003.md).
+
+Independent developer acceptance on 9 December 2026 verified the MR-BUILD-003 identity scope of T-AUTH through the 50-test build and R1 review, the T-API identity scope through five business operations and seven negative Postman checks, and the T-DB identity scope through Flyway V1, Hibernate validation and read-only integrity queries. Full P0 performance verification and release coverage remain pending. See the [independent developer evidence](../../evidence/04-test/MR-BUILD-003.md#independent-developer-acceptance).
 
 | Problem / need | Functional requirement | User stories | Principal rules | Planned tests |
 | --- | --- | --- | --- | --- |
