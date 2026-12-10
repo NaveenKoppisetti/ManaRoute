@@ -69,6 +69,12 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
                 if ("uq_vehicles_registration".equals(name)) {
                     return codedProblem(HttpStatus.CONFLICT, "VEHICLE_ALREADY_EXISTS", new HttpHeaders(), request);
                 }
+                if ("uq_locations_code".equals(name)) {
+                    return codedProblem(HttpStatus.CONFLICT, "LOCATION_ALREADY_EXISTS", new HttpHeaders(), request);
+                }
+                if ("uq_routes_code_version".equals(name) || "idx_routes_active_family".equals(name)) {
+                    return codedProblem(HttpStatus.CONFLICT, "ACTIVE_ROUTE_CONFLICT", new HttpHeaders(), request);
+                }
             }
         }
         return handleUnexpected(exception, request);

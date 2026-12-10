@@ -18,7 +18,7 @@ For active policy checks, lock the profile/vehicle before the trip when changing
 | Create/activate a route version / Route | Referenced locations, family anchor | Validate ordered contiguous stops, first offset zero and increasing offsets. Use the first version row as the family anchor, then deactivate prior active version and activate the new one together. For new families, let uniqueness arbitrate competing creation. |
 | Retire a route / Route | Route family anchor | Retire the targeted active version without deleting the anchor or affecting committed trips. |
 | Write reference fare / Fare | Route family anchor | Reject overlapping effective intervals for the route version and OD. Preserve historical terms. |
-| Change location / Route | Location | Preserve historic stop geometry and serialize active-location checks with route version creation. |
+| Change location / Location | Location | Serialize the first route reference with geometry changes. Preserve historical stop geometry, and audit effective updates. |
 | Create, confirm or start trip / Trip | Key for create; family anchor for create/confirm; driver, vehicle, existing trip where applicable | Validate eligibility and schedule/busy state, initialize snapshot and segments on create, freeze fares at confirm. Start rejects another active trip even if planned intervals do not overlap. |
 | Replace scheduled fare map / Trip | Trip | Replace draft fares after validation. Confirm and replacement serialize. Quotes can be issued only after commitment. |
 | Create normal quote / Fare | Trip | Validate trip, OD, quantity bounds and booking cutoff, snapshot selected fare and comparison. Quote creates no seat hold. |
@@ -33,6 +33,12 @@ For active policy checks, lock the profile/vehicle before the trip when changing
 | Reject/withdraw or materialize proposal expiry / Demand | Trip, request, proposal, quote if changed | Update offer state without touching capacity. Already accepted offers use booking or trip workflows. |
 | Revoke operational eligibility / Identity, Driver or Vehicle | Profile/vehicle as applicable, affected trips ascending | Apply the gate for new use in the same transaction and surface existing obligations for safety handoff. Account deactivation also prevents protected access. |
 | Apply GPS consent / latest position (P1, deferred) / Tracking | Trip | Recheck active consent and assignment. Accept newer samples only. |
+
+## Catalog transactions
+
+MR-BUILD-005-C mutations use one READ COMMITTED transaction and the existing five-second transaction-local lock timeout. Route commands lock referenced locations in ascending ID order before the permanent version-1 family anchor. A successor resolves the family through a scalar code lookup and re-reads family state under lock. It validates fixed terminals and the next version number before changing the active flag. Flush the old active row before inserting the successor to satisfy the partial unique index. Retirement locks the anchor and rechecks the exact addressed version. Catalog state, stops and typed audit writes roll back together.
+
+Location PATCH locks the location before checking persisted route references. Route creation and successor creation acquire those same upstream locks, so the first stop reference and effective geometry modification serialize. Catalog list reads and route details use read-only REPEATABLE READ transactions so page counts, visibility and ordered stop data share a committed snapshot. [Catalog decisions](../decisions/MR-BUILD-005-ARCHITECTURE-ADDENDUM.md)
 
 ## MR-BUILD-004 commands
 

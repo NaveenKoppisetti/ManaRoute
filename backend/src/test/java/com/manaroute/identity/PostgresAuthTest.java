@@ -324,11 +324,12 @@ class PostgresAuthTest {
         problem(mvc.perform(bearer(get(SELF), expired)), 401, "TOKEN_EXPIRED");
 
         for (String route : List.of("/actuator/env", "/actuator/health/liveness", "/api/v1/auth/refresh",
-                "/api/v1/drivers/me/dashboard", "/api/v1/locations")) {
+                "/api/v1/drivers/me/dashboard", "/api/v1/admin/locations")) {
             problem(mvc.perform(get(route)), 403, "ACCESS_DENIED");
         }
         problem(mvc.perform(post("/api/v1/auth/register/admin")), 403, "ACCESS_DENIED");
         problem(mvc.perform(post(SELF)), 403, "ACCESS_DENIED");
+        mvc.perform(get("/api/v1/locations")).andExpect(status().isOk());
         mvc.perform(get("/actuator/health")).andExpect(status().isOk())
                 .andExpect(content().json("{\"status\":\"UP\"}"));
     }

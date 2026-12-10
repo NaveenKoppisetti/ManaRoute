@@ -15,6 +15,23 @@ Return application/problem+json (RFC 9457). Required fields are type (stable pro
 
 Use TRIP_NOT_BOOKABLE when the planned pickup cutoff has passed and the stop is not yet reached, or when trip state makes booking ineligible. Use the specific applicable domain problem for each conflict and test precedence for invalid ownership, invalid state and exact quote mismatches. Never return SQL, tokens, credentials, or stack traces.
 
+## MR-BUILD-005-C catalog problems
+
+| HTTP | Code | Condition |
+| --- | --- | --- |
+| 400 | `VALIDATION_FAILED` | Malformed input or DecimalId, nonmatching terminal IDs, invalid or insufficient estimates, invalid query, missing operator reason or an oversized body. |
+| 400 | `INVALID_STOP_SEQUENCE` | Stop count, array order, repeated locations, offsets or supplied stop distances violate the ordered definition rules. |
+| 403 | `ACCESS_DENIED` | Caller lacks the current ADMIN role for a mutation or an explicitly supplied `includeInactive` parameter. |
+| 404 | `RESOURCE_NOT_FOUND` | Requested resource is absent or concealed, or a referenced stop location is absent. |
+| 409 | `LOCATION_ALREADY_EXISTS` | Duplicate canonical location code, including inactive records. |
+| 409 | `ACTIVE_ROUTE_CONFLICT` | Duplicate route family/version, active-family uniqueness violation or retirement of an inactive version. |
+| 409 | `LOCATION_INACTIVE` | A referenced location is inactive under lock. |
+| 409 | `LOCATION_GEOMETRY_CONFLICT` | An effective coordinate change targets a location referenced by any persisted route stop. |
+| 503 | `RETRYABLE_TRANSACTION` / `TEMPORARILY_UNAVAILABLE` | Classified transaction contention or dependency unavailability after rollback. |
+| 500 | `INTERNAL_ERROR` | Unexpected failure, including version-number exhaustion or an unrecognized database constraint rejection. |
+
+Catalog endpoints retain the existing authentication and unsupported-media-type responses. PostgreSQL duplicate-key translation recognizes only the location-code, route-family/version and active-family constraints for catalog conflicts.
+
 ## MR-BUILD-004 management problems
 
 Management uses the existing error codes for request syntax, authentication, authorization, ownership, duplicate registration and database failures. D implements the two transition conflicts and stale review conflict. The last two entries apply to future trip workflows.

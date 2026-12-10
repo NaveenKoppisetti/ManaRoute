@@ -44,6 +44,15 @@ import static com.manaroute.identity.IdentityController.DRIVER_REGISTRATION;
 import static com.manaroute.identity.IdentityController.LOGIN;
 import static com.manaroute.identity.IdentityController.PASSENGER_REGISTRATION;
 import static com.manaroute.identity.IdentityController.SELF;
+import static com.manaroute.location.LocationCatalogController.ADMIN_LOCATION;
+import static com.manaroute.location.LocationCatalogController.ADMIN_LOCATIONS;
+import static com.manaroute.location.LocationCatalogController.LOCATION;
+import static com.manaroute.location.LocationCatalogController.LOCATIONS;
+import static com.manaroute.route.RouteCatalogController.ADMIN_ROUTES;
+import static com.manaroute.route.RouteCatalogController.RETIRE;
+import static com.manaroute.route.RouteCatalogController.ROUTE;
+import static com.manaroute.route.RouteCatalogController.ROUTES;
+import static com.manaroute.route.RouteCatalogController.VERSIONS;
 import static com.manaroute.vehicle.AdminVehicleController.VERIFICATION;
 import static com.manaroute.vehicle.VehicleManagementController.VEHICLE;
 import static com.manaroute.vehicle.VehicleManagementController.VEHICLES;
@@ -67,8 +76,15 @@ class SecurityConfiguration {
         var administration = new OrRequestMatcher(
                 paths.matcher(HttpMethod.GET, DRIVERS), paths.matcher(HttpMethod.PATCH, APPROVAL),
                 paths.matcher(HttpMethod.GET, AdminVehicleController.VEHICLES),
-                paths.matcher(HttpMethod.PATCH, VERIFICATION));
+                paths.matcher(HttpMethod.PATCH, VERIFICATION),
+                paths.matcher(HttpMethod.POST, ADMIN_LOCATIONS), paths.matcher(HttpMethod.PATCH, ADMIN_LOCATION),
+                paths.matcher(HttpMethod.POST, ADMIN_ROUTES), paths.matcher(HttpMethod.POST, VERSIONS),
+                paths.matcher(HttpMethod.POST, RETIRE));
+        var catalog = new OrRequestMatcher(paths.matcher(HttpMethod.GET, LOCATIONS),
+                paths.matcher(HttpMethod.GET, LOCATION), paths.matcher(HttpMethod.GET, ROUTES),
+                paths.matcher(HttpMethod.GET, ROUTE));
         var protectedRoutes = new OrRequestMatcher(self, management, administration);
+        var bearerRoutes = new OrRequestMatcher(protectedRoutes, catalog);
         var bearer = new DefaultBearerTokenResolver();
 
         return http
@@ -94,7 +110,7 @@ class SecurityConfiguration {
                                 writeProblem(new ServletServerHttpResponse(response),
                                         HttpStatus.FORBIDDEN, "ACCESS_DENIED")))
                 .oauth2ResourceServer(resource -> resource
-                        .bearerTokenResolver(request -> protectedRoutes.matches(request) ? bearer.resolve(request) : null)
+                        .bearerTokenResolver(request -> bearerRoutes.matches(request) ? bearer.resolve(request) : null)
                         .authenticationEntryPoint((request, response, exception) -> {
                             if (exception instanceof CurrentAccountAuthentication.AccountLookupFailure lookup) {
                                 var problem = lookup.problem();
@@ -109,6 +125,7 @@ class SecurityConfiguration {
                         .requestMatchers(HttpMethod.GET, "/actuator/health").permitAll()
                         .requestMatchers(HttpMethod.POST, PASSENGER_REGISTRATION, DRIVER_REGISTRATION, LOGIN)
                         .permitAll()
+                        .requestMatchers(catalog).permitAll()
                         .requestMatchers(self).authenticated()
                         .requestMatchers(management).hasRole("DRIVER")
                         .requestMatchers(administration).hasRole("ADMIN")
@@ -158,6 +175,13 @@ class SecurityConfiguration {
         source.registerCorsConfiguration(AdminVehicleController.VEHICLES,
                 corsPolicy(origins, List.of("GET")));
         source.registerCorsConfiguration(VERIFICATION, corsPolicy(origins, List.of("PATCH")));
+        for (String path : List.of(LOCATIONS, LOCATION, ROUTES, ROUTE)) {
+            source.registerCorsConfiguration(path, corsPolicy(origins, List.of("GET")));
+        }
+        for (String path : List.of(ADMIN_LOCATIONS, ADMIN_ROUTES, VERSIONS, RETIRE)) {
+            source.registerCorsConfiguration(path, corsPolicy(origins, List.of("POST")));
+        }
+        source.registerCorsConfiguration(ADMIN_LOCATION, corsPolicy(origins, List.of("PATCH")));
         var filter = new CorsFilter(source);
         filter.setCorsProcessor(new DefaultCorsProcessor() {
             @Override

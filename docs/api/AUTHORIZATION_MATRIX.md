@@ -6,7 +6,7 @@
 | --- | --- | --- |
 | Auth registration/login | PUB, throttled | User responses limited to the registrant. Public registration sets PASSENGER or DRIVER only. Return generic login errors and no bearer token logging. |
 | GET/PATCH users/me | AUTH, self | Allow listed profile fields only. Never expose credential hashes or allow role changes. |
-| Locations/routes reads | PUB | Active catalog and public metadata by default. Only an admin can request inactive entries and manage locations, create route versions and retire routes. Audit admin writes. |
+| Locations/routes reads | PUB | Active rows by default. Validate explicit bearer credentials. Inactive detail requires a current ADMIN, and a non-ADMIN sees the same 404 for concealed and missing detail. An ADMIN is required when either value of `includeInactive` is supplied. Return demo flags. |
 | Driver self profile and vehicles | D, self | All active driver accounts can read their own profile and vehicles. Enabling availability requires APPROVED. Creation and editing follow the actor and state permissions below. |
 | Driver dashboard and own trips | D, self | Own status and operational trips. Keep the dashboard deferred until real trip and booking data exists. Pending drivers can use their self-profile and vehicle reads for onboarding status. |
 | Trip create/confirm/start | D, approved, eligible and assigned where existing | Active, verified vehicle owned by the driver and clear of administrative hold. Check current eligibility and schedules. |
@@ -20,7 +20,7 @@
 | Demand groups and commit | D, approved and available, with active, verified owned vehicle and no hold | Aggregates only. Commitment returns trip and driver-safe offer summaries without passenger identities. |
 | Proposal withdraw | D, assigned | Own trip offers only. Unaccepted offer transitions only, with no impact on booked seats. |
 | Quote create/read | P, self | Only own quote and its fare comparison. Proposal quote is usable only through its proposal. No-store. |
-| Admin vehicles, driver approval, catalog and reference fares | A | Audited writes with reason for state changes. Verify vehicle capacity independently of driver-submitted values. No public admin provisioning. |
+| Admin vehicles, driver approval, catalog and reference fares | A | Audit effective writes. Catalog retirement and effective location active-state changes require operator reasons. Catalog creation, successor activation and metadata-only changes use typed server causes. Verify vehicle capacity independently of driver-submitted values. No public admin provisioning. |
 | Reports | P, own eligible booking/report, or A for review | Owner list scoped to caller. Driver receives no private report. Admin sees minimum data needed to resolve and can update status. |
 | Tracking and ETA (P1) | Assigned D writes; approved authorized participant reads | Deferred. Verify active trip, active consent, viewer assignment or eligible own booking, freshness and opt-out. Never include in public trip data. |
 | Bus schedules and analytics (P1) | Public bus reads; A for bus writes and analytics | Deferred. Show bus provenance. Analytics are aggregated and respect privacy. |

@@ -39,6 +39,11 @@ public final class ApiProblems {
                     create(status, new Description(code, "The requested vehicle verification transition is not allowed."));
             case "EMAIL_ALREADY_EXISTS" -> create(status, new Description(code, "The email is already registered."));
             case "VEHICLE_ALREADY_EXISTS" -> create(status, new Description(code, "The vehicle is already registered."));
+            case "INVALID_STOP_SEQUENCE" -> create(status, new Description(code, "The ordered route stops are invalid."));
+            case "LOCATION_ALREADY_EXISTS" -> create(status, new Description(code, "The location code is already in use."));
+            case "ACTIVE_ROUTE_CONFLICT" -> create(status, new Description(code, "The route family or active version conflicts."));
+            case "LOCATION_INACTIVE" -> create(status, new Description(code, "A referenced location is inactive."));
+            case "LOCATION_GEOMETRY_CONFLICT" -> create(status, new Description(code, "The location is referenced by a route."));
             case "RETRYABLE_TRANSACTION" -> create(status, new Description(code, "Retry the operation."));
             default -> forStatus(status);
         };

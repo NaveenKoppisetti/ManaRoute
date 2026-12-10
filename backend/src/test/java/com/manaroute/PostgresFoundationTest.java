@@ -62,6 +62,10 @@ class PostgresFoundationTest {
                             .containsEntry("version", "1.1")
                             .containsEntry("script", "V1_1__audit_foundation.sql")
                             .containsEntry("success", true),
+                    catalog -> assertThat(catalog)
+                            .containsEntry("version", "2")
+                            .containsEntry("script", "V2__route_catalog_and_versioning.sql")
+                            .containsEntry("success", true),
                     fixture -> assertThat(fixture)
                             .containsEntry("version", null)
                             .containsEntry("script", "R__foundation_probe.sql")

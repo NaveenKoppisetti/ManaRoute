@@ -2,7 +2,7 @@
 
 ManaRoute coordinates rural shared autos, directional fares, seat reservations and advance passenger demand. The competition project uses Java 21, Spring Boot, Angular and PostgreSQL 17, with a 25-day schedule and INR 0 mandatory infrastructure budget.
 
-**Status** — MR-BUILD-004 technical acceptance is complete as of 10 December 2026. The working tree implements 14 independently accepted P0 APIs for identity, driver and vehicle management, and administrator review. Git publication of MR-BUILD-004 is pending. The published baseline includes MR-BUILD-003. Route and travel workflows, field verification and live release remain ahead. [Implementation roadmap](docs/requirements/IMPLEMENTATION_ROADMAP.md#mr-build-004--driver-and-vehicle-management) · [Backend guide](backend/README.md)
+**Status** — MR-BUILD-005 is independently technically accepted for route catalog persistence and the nine catalog APIs. The developer independently verified 23 of 65 implemented P0 APIs and seven of 18 implemented domain tables across three production migrations. MR-BUILD-005 publication awaits developer review and manual commit and push. The published baseline remains MR-BUILD-004 at `19ca288c2c38ef98c2fad6957f2cc2ad0922a709`. Travel workflows, field verification and live release remain ahead. [Implementation roadmap](docs/requirements/IMPLEMENTATION_ROADMAP.md#mr-build-005--route-catalog-and-versioning) · [Backend guide](backend/README.md)
 
 The demo data will be fictional. GPS/ETA, government bus schedules, Telugu localization and advanced analytics are deferred.
 

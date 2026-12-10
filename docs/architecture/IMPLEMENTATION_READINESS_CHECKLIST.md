@@ -25,14 +25,24 @@ The foundation and broader release checklist has **4 of 10** items checked. Its 
 - [x] Independently verify and technically accept MR-BUILD-004-C. Two Java 21 builds passed 82 tests each, and all 24 numbered manual objectives, packaged checks and runtime cleanup were completed. At the C checkpoint, independent acceptance covered 10 of 65 P0 business APIs and four of 18 P0 domain tables. [Independent developer acceptance](../../evidence/04-test/MR-BUILD-004-C.md#independent-developer-acceptance)
 - [x] Authorize and implement the four MR-BUILD-004-D administrator operations. Agent verification covers revisions, holds, audit rollback, PostgreSQL contention, migrations and owner compatibility. The combined working tree implements 14 of 65 P0 business APIs. [Execution evidence](../../evidence/04-test/MR-BUILD-004-D.md)
 - [x] Independently verify and technically accept MR-BUILD-004-D. On 10 December 2026 the developer accepted all four administrator operations after 102 passing automated tests, 36 selected smoke checks, nine inspected audit records and four restart persistence checks. A through D acceptance covers 14 of 65 P0 APIs and four of 18 domain tables. [Independent developer acceptance](../../evidence/04-test/MR-BUILD-004-D.md#independent-developer-acceptance)
-- [ ] Obtain separate Git publication authorization. The accepted A through D changes remain unstaged. Overall MR-BUILD-004 technical acceptance is complete and publication is pending.
+- [x] Record the developer-confirmed MR-BUILD-004 publication at `19ca288c2c38ef98c2fad6957f2cc2ad0922a709`. [Publication evidence](../../evidence/07-ship/README.md)
 - [ ] Before enabling trip or demand workflows, prove locked eligibility and revocation integration against actual trip, booking, proposal and segment records. Exercise incompatible material changes and ordinary deactivation, suspension, verification and capacity revocation, holds, blocked new use and boarding, safe alighting, administrator reconciliation, explicit cancellation and interruption, offer invalidation, exact-once unused release and passenger-visible outcomes.
 - [ ] Enable the driver dashboard only after genuine trip and booking queries can supply its approved counts.
 - [ ] Review production audit grants and retention. Review the first-admin transactional audit integration separately.
 
-The MR-BUILD-004 and trip release checklist has **6 of 10** items checked. Publication, trip and demand integration, dashboard and audit governance remain open.
+The MR-BUILD-004 and trip release checklist has **7 of 10** items checked. Trip and demand integration, dashboard and audit governance remain open.
 
 See [change sequencing](../requirements/IMPLEMENTATION_ROADMAP.md#mr-build-004--driver-and-vehicle-management), [planned acceptance](../requirements/ACCEPTANCE_CRITERIA.md#mr-build-004-planned-acceptance) and the [approved addendum](../decisions/MR-BUILD-004-ARCHITECTURE-ADDENDUM.md).
+
+## MR-BUILD-005 persistence gates
+
+- [x] Approve MR5-D01 and MR5-D02 and authorize the V2 persistence work. [Decision record](../decisions/MR-BUILD-005-ARCHITECTURE-ADDENDUM.md)
+- [x] Implement and verify the authorized MR-BUILD-005-B scope on disposable PostgreSQL 17. [Test evidence](../../evidence/04-test/MR-BUILD-005-B.md)
+- [x] Independently verify and technically accept V2 persistence. On 10 December 2026 the developer completed eight of eight verification stages, including 113 passing Java 21 tests, 30 of 30 packaged smoke checks and eight of eight matching table-row fingerprints across restart. [Independent acceptance](../../evidence/04-test/MR-BUILD-005-B.md#independent-developer-acceptance)
+- [x] Approve MR5-D03 through MR5-D07 and authorize the nine catalog operations on 10 December 2026. [Decision record](../decisions/MR-BUILD-005-ARCHITECTURE-ADDENDUM.md)
+- [x] Implement and run Codex verification for the nine catalog operations, including PostgreSQL concurrency, atomic rollback and packaged runtime tests. [Execution evidence](../../evidence/04-test/MR-BUILD-005-C.md)
+- [x] Independently verify and technically accept the catalog scope in MR-BUILD-005-D. On 10 December 2026 the developer passed 12 of 12 technical verification stages, 8 of 8 runtime stages, 129 automated tests and 120 numbered runtime scenarios. [Independent acceptance](../../evidence/05-review/MR-BUILD-005-D.md)
+- [ ] Complete developer publication review and manual commit and push for MR-BUILD-005. [Publication status](../../evidence/07-ship/README.md)
 
 ## Publication review
 

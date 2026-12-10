@@ -27,7 +27,13 @@ MR-BUILD-004-C extends exact path and method matching together for bearer resolu
 
 MR4-D07 requires a durable audit event on effective administrator commands in the owning transaction. Capture the authenticated administrator, bounded reason and safe before/after values. An audit write failure rolls back the mutation. Keep credentials, secrets, raw JWTs, complete password hashes and unnecessary personal data out of audit and API errors. Use app-level append-only access. Treat production database grants, privileged operator access and retention as separate review and verification items.
 
-**PROPOSED — DEVELOPER REVIEW REQUIRED.** Use the body `expectedRevision` on both admin PATCHes. This requires no new allowed or exposed CORS headers. Applying a bounded body size to these requests is a build recommendation. [Endpoint proposal](../api/API_CONTRACTS.md#mr-build-004-endpoint-reconciliation)
+Both MR-BUILD-004-D administrator PATCH operations require the approved body `expectedRevision` and the 8192-byte JSON body limit. The body precondition uses the existing CORS headers. [Approved revision contract](../api/API_DESIGN.md#mr-build-004-revision-precondition) · [Endpoint contracts](../api/API_CONTRACTS.md#mr-build-004-endpoint-reconciliation)
+
+## Catalog security
+
+MR-BUILD-005-C adds exact method and path matching for the four public catalog GETs and five ADMIN mutations. Public reads can proceed anonymously. Explicit invalid bearer credentials fail authentication, and valid bearers use the current active account and role. Inactive details are concealed from non-administrators. Supplying either value of `includeInactive` requires ADMIN. Catalog reads carry `no-store`. CORS adds the approved methods on the catalog paths with the existing exact origin and header rules.
+
+Catalog writes accept up to 32768 bytes of UTF-8 JSON and use strict scalar, field and duplicate-member validation. Existing identity and management requests retain their 8192-byte limit. The authenticated actor's ID comes from the current principal and catalog events are inserted in the mutation transaction. [Catalog operations](../api/route-catalog.openapi.yaml)
 
 ## Eligibility revocation and evidence
 

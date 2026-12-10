@@ -1,0 +1,9 @@
+# MR-BUILD-005-C review evidence
+
+The review checked the nine implemented method/path pairs against the approved P0 inventory. Current-account authorization applies to authenticated calls. Catalog lists and detail reads protect inactive data and carry no-store. The tests include default-deny, CORS, strict body validation and separate identity and catalog byte limits. [Catalog contract](../../docs/api/API_CONTRACTS.md#mr-build-005-c-catalog-contract)
+
+The command review confirmed location locks before the permanent version-1 family lock, re-reading family state after acquiring the lock, flushing deactivation before the successor insert and auditing in the same transaction. PostgreSQL tests proved rollback after both stop and audit write failures. Read queries use one repeatable snapshot for catalog visibility, counts and ordered stops. The successful full build corrected the omitted-search parameter binding found during the initial targeted run. [Execution evidence](../04-test/MR-BUILD-005-C.md)
+
+The V1, V1.1 and V2 files retain their accepted hashes. No catalog schema change, dependency update or deployment was introduced. The Mockito dynamic-agent advisory remains a maintenance item. Artifact inspection targeted known application entry patterns and migration bytes. Production security, audit grants and retention, full product and performance verification, and MR4-D08 trip safety remain open.
+
+At the C checkpoint the working tree implemented 23 P0 business APIs. Fourteen had independent acceptance, and seven of 18 domain tables were implemented and independently accepted. The developer subsequently accepted the nine catalog operations in D. Publication is still pending. [D acceptance](MR-BUILD-005-D.md) · [Readiness checklist](../../docs/architecture/IMPLEMENTATION_READINESS_CHECKLIST.md#mr-build-005-persistence-gates)

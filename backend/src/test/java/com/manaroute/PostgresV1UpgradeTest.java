@@ -57,7 +57,7 @@ class PostgresV1UpgradeTest {
                 """, Long.class, driverId);
         var originalRows = businessRows(jdbc);
 
-        var current = Flyway.configure().dataSource(dataSource).load();
+        var current = Flyway.configure().dataSource(dataSource).target(MigrationVersion.fromVersion("1.1")).load();
         assertThat(current.migrate().migrationsExecuted).isEqualTo(1);
         current.validate();
         assertThat(businessRows(jdbc)).isEqualTo(originalRows);

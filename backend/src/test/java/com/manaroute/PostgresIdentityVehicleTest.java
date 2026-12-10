@@ -80,13 +80,13 @@ class PostgresIdentityVehicleTest {
     }
 
     @Test
-    void migratesOnlyTheProductionSchemaAndValidatesAllFourEntities() {
+    void migratesOnlyTheProductionSchemaAndValidatesAllSevenEntities() {
         assertThat(jdbc.queryForObject("SHOW server_version_num", Integer.class)).isBetween(170000, 179999);
         assertThat(jdbc.queryForList("""
                 SELECT table_name FROM information_schema.tables
                  WHERE table_schema = 'public' AND table_type = 'BASE TABLE'
                 """, String.class)).containsExactlyInAnyOrder("users", "driver_profiles", "vehicles", "audit_logs",
-                "flyway_schema_history");
+                "locations", "routes", "route_stops", "flyway_schema_history");
         assertThat(migrationHistory(jdbc)).satisfiesExactly(
                 row -> assertThat(row).containsEntry("version", "1")
                         .containsEntry("script", "V1__identity_and_vehicles.sql")
@@ -94,12 +94,17 @@ class PostgresIdentityVehicleTest {
                         .containsEntry("success", true),
                 row -> assertThat(row).containsEntry("version", "1.1")
                         .containsEntry("script", "V1_1__audit_foundation.sql")
+                        .containsEntry("checksum", -1944534620)
+                        .containsEntry("success", true),
+                row -> assertThat(row).containsEntry("version", "2")
+                        .containsEntry("script", "V2__route_catalog_and_versioning.sql")
                         .containsEntry("success", true));
         assertThat(entityManagerFactory.getProperties().get("hibernate.hbm2ddl.auto")).isEqualTo("validate");
         assertThat(entityManagerFactory.getMetamodel().getEntities())
                 .extracting(entity -> entity.getJavaType().getName())
                 .containsExactlyInAnyOrder(UserAccount.class.getName(), DriverProfile.class.getName(),
-                        Vehicle.class.getName(), "com.manaroute.audit.AuditLog");
+                        Vehicle.class.getName(), "com.manaroute.audit.AuditLog", "com.manaroute.location.Location",
+                        "com.manaroute.route.Route", "com.manaroute.route.RouteStop");
     }
 
     @Test

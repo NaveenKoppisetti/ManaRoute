@@ -1,0 +1,1250 @@
+---
+openapi: 3.1.0
+info:
+  title: ManaRoute Route Catalog API
+  version: 0.1.0
+  description: Nine P0 catalog operations. Demo entries identify fictional data; catalog
+    results describe route definitions.
+servers:
+- url: http://127.0.0.1:8080
+  description: Local verification
+paths:
+  "/api/v1/locations":
+    get:
+      operationId: listLocations
+      description: Anonymous access or valid bearer authentication. Explicit invalid
+        bearer credentials return 401. Defaults to active locations and ascending
+        IDs. Search matches code or name; wildcard characters are literal.
+      security:
+      - {}
+      - bearerAuth: []
+      parameters:
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 0
+          maximum: 2147483647
+          default: 0
+        description: Zero-based page. The page times size must fit a signed 32-bit
+          offset.
+      - name: size
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 20
+        description: Maximum 100.
+      - name: includeInactive
+        in: query
+        required: false
+        schema:
+          type: boolean
+        description: Any supplied value requires a current ADMIN account, including
+          false. Omission applies the active-only filter.
+      - name: search
+        in: query
+        required: false
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 120
+        description: Literal case-insensitive code or name substring.
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/LocationPage"
+        '400':
+          description: VALIDATION_FAILED.
+          content:
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+        '401':
+          description: INVALID_TOKEN or TOKEN_EXPIRED for an invalid explicit bearer.
+          content:
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+        '503':
+          description: TEMPORARILY_UNAVAILABLE.
+          content:
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+        '500':
+          description: INTERNAL_ERROR.
+          content:
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+        '403':
+          description: ACCESS_DENIED when any includeInactive parameter is supplied
+            without ADMIN.
+          content:
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+  "/api/v1/locations/{id}":
+    get:
+      operationId: getLocation
+      description: Anonymous access or valid bearer authentication. Explicit invalid
+        bearer credentials return 401. Inactive location detail is restricted to ADMIN.
+      security:
+      - {}
+      - bearerAuth: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          "$ref": "#/components/schemas/DecimalId"
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Location"
+        '400':
+          description: VALIDATION_FAILED.
+          content:
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+        '401':
+          description: INVALID_TOKEN or TOKEN_EXPIRED for an invalid explicit bearer.
+          content:
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+        '503':
+          description: TEMPORARILY_UNAVAILABLE.
+          content:
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+        '500':
+          description: INTERNAL_ERROR.
+          content:
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+        '404':
+          description: RESOURCE_NOT_FOUND for an absent or concealed location.
+          content:
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+  "/api/v1/routes":
+    get:
+      operationId: listRoutes
+      description: Anonymous access or valid bearer authentication. Explicit invalid
+        bearer credentials return 401. Defaults to active route versions in ascending
+        ID order. Pair filters match strictly ordered stops of the same version, including
+        intermediate locations. Returns complete ordered stops. A match describes
+        the catalog.
+      security:
+      - {}
+      - bearerAuth: []
+      parameters:
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 0
+          maximum: 2147483647
+          default: 0
+        description: Zero-based page. The page times size must fit a signed 32-bit
+          offset.
+      - name: size
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 20
+        description: Maximum 100.
+      - name: includeInactive
+        in: query
+        required: false
+        schema:
+          type: boolean
+        description: Any supplied value requires a current ADMIN account, including
+          false. Omission applies the active-only filter.
+      - name: originId
+        in: query
+        required: false
+        schema:
+          "$ref": "#/components/schemas/DecimalId"
+        description: Supply with destinationId.
+      - name: destinationId
+        in: query
+        required: false
+        schema:
+          "$ref": "#/components/schemas/DecimalId"
+        description: Supply with originId. Must differ from originId; an unknown valid
+          pair yields an empty result.
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/RoutePage"
+        '400':
+          description: VALIDATION_FAILED.
+          content:
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+        '401':
+          description: INVALID_TOKEN or TOKEN_EXPIRED for an invalid explicit bearer.
+          content:
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+        '503':
+          description: TEMPORARILY_UNAVAILABLE.
+          content:
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+        '500':
+          description: INTERNAL_ERROR.
+          content:
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+        '403':
+          description: ACCESS_DENIED when any includeInactive parameter is supplied
+            without ADMIN.
+          content:
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+  "/api/v1/routes/{id}":
+    get:
+      operationId: getRoute
+      description: Anonymous access or valid bearer authentication. Explicit invalid
+        bearer credentials return 401. Inactive version detail is restricted to ADMIN.
+        Returns complete ordered stops including referenced inactive locations.
+      security:
+      - {}
+      - bearerAuth: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          "$ref": "#/components/schemas/DecimalId"
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Route"
+        '400':
+          description: VALIDATION_FAILED.
+          content:
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+        '401':
+          description: INVALID_TOKEN or TOKEN_EXPIRED for an invalid explicit bearer.
+          content:
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+        '503':
+          description: TEMPORARILY_UNAVAILABLE.
+          content:
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+        '500':
+          description: INTERNAL_ERROR.
+          content:
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+        '404':
+          description: RESOURCE_NOT_FOUND for an absent or concealed version.
+          content:
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+  "/api/v1/admin/locations":
+    post:
+      operationId: createLocation
+      description: Requires a current active persisted ADMIN. Creates an active location.
+        Supply coordinates together or omit both.
+      security:
+      - bearerAuth: []
+      requestBody:
+        description: UTF-8 JSON, at most 32768 bytes.
+        required: true
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/CreateLocation"
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Location"
+          headers:
+            Location:
+              required: true
+              schema:
+                type: string
+                format: uri-reference
+              description: Relative catalog detail URL for the new resource.
+        '400':
+          description: VALIDATION_FAILED, including malformed JSON and body size violations.
+          content:
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+        '401':
+          description: AUTH_REQUIRED, INVALID_TOKEN, or TOKEN_EXPIRED.
+          content:
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+        '403':
+          description: ACCESS_DENIED.
+          content:
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+        '415':
+          description: Unsupported media type.
+          content:
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+        '500':
+          description: INTERNAL_ERROR.
+          content:
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+        '503':
+          description: RETRYABLE_TRANSACTION or TEMPORARILY_UNAVAILABLE.
+          content:
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+        '409':
+          description: LOCATION_ALREADY_EXISTS for duplicate canonical code.
+          content:
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+  "/api/v1/admin/locations/{id}":
+    patch:
+      operationId: updateLocation
+      description: Requires a current active persisted ADMIN. Omission retains current
+        values. Only nameTelugu and the coordinate pair can be cleared. A persisted
+        stop reference freezes coordinates. Effective activity changes require an
+        operator reason. A no-op produces no audit.
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          "$ref": "#/components/schemas/DecimalId"
+      requestBody:
+        description: UTF-8 JSON, at most 32768 bytes.
+        required: true
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/UpdateLocation"
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Location"
+        '400':
+          description: VALIDATION_FAILED, including malformed JSON and body size violations.
+          content:
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+        '401':
+          description: AUTH_REQUIRED, INVALID_TOKEN, or TOKEN_EXPIRED.
+          content:
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+        '403':
+          description: ACCESS_DENIED.
+          content:
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+        '415':
+          description: Unsupported media type.
+          content:
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+        '500':
+          description: INTERNAL_ERROR.
+          content:
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+        '503':
+          description: RETRYABLE_TRANSACTION or TEMPORARILY_UNAVAILABLE.
+          content:
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+        '404':
+          description: RESOURCE_NOT_FOUND.
+          content:
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+        '409':
+          description: LOCATION_GEOMETRY_CONFLICT for an effective coordinate change
+            after any stop reference.
+          content:
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+  "/api/v1/admin/routes":
+    post:
+      operationId: createRoute
+      description: Requires a current active persisted ADMIN. Creates active version
+        1 of a new directional family. Supply 2–50 stops with explicit contiguous
+        zero-based sequences in array order and distinct location IDs. The first offset
+        and supplied origin distance are zero. Later offsets increase strictly and
+        supplied distances never decrease, including across null values. A supplied
+        duration covers the final offset, and a supplied distance covers the last
+        supplied stop distance even when the final stop omits distance.
+      security:
+      - bearerAuth: []
+      requestBody:
+        description: UTF-8 JSON, at most 32768 bytes.
+        required: true
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/CreateRoute"
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Route"
+          headers:
+            Location:
+              required: true
+              schema:
+                type: string
+                format: uri-reference
+              description: Relative catalog detail URL for the new resource.
+        '400':
+          description: VALIDATION_FAILED or INVALID_STOP_SEQUENCE.
+          content:
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+        '401':
+          description: AUTH_REQUIRED, INVALID_TOKEN, or TOKEN_EXPIRED.
+          content:
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+        '403':
+          description: ACCESS_DENIED.
+          content:
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+        '415':
+          description: Unsupported media type.
+          content:
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+        '500':
+          description: INTERNAL_ERROR.
+          content:
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+        '503':
+          description: RETRYABLE_TRANSACTION or TEMPORARILY_UNAVAILABLE.
+          content:
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+        '404':
+          description: RESOURCE_NOT_FOUND for absent referenced locations or addressed
+            version.
+          content:
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+        '409':
+          description: ACTIVE_ROUTE_CONFLICT or LOCATION_INACTIVE.
+          content:
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+  "/api/v1/admin/routes/{id}/versions":
+    post:
+      operationId: createRouteVersion
+      description: Requires a current active persisted ADMIN. Any retained version
+        identifies the family. The first and last locations are fixed. An immediately
+        active successor replaces the current active version if one exists. Supply
+        2–50 stops with explicit contiguous zero-based sequences in array order and
+        distinct location IDs. The first offset and supplied origin distance are zero.
+        Later offsets increase strictly and supplied distances never decrease, including
+        across null values. A supplied duration covers the final offset, and a supplied
+        distance covers the last supplied stop distance even when the final stop omits
+        distance.
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          "$ref": "#/components/schemas/DecimalId"
+      requestBody:
+        description: UTF-8 JSON, at most 32768 bytes.
+        required: true
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/CreateVersion"
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Route"
+          headers:
+            Location:
+              required: true
+              schema:
+                type: string
+                format: uri-reference
+              description: Relative catalog detail URL for the new resource.
+        '400':
+          description: VALIDATION_FAILED or INVALID_STOP_SEQUENCE.
+          content:
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+        '401':
+          description: AUTH_REQUIRED, INVALID_TOKEN, or TOKEN_EXPIRED.
+          content:
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+        '403':
+          description: ACCESS_DENIED.
+          content:
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+        '415':
+          description: Unsupported media type.
+          content:
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+        '500':
+          description: INTERNAL_ERROR.
+          content:
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+        '503':
+          description: RETRYABLE_TRANSACTION or TEMPORARILY_UNAVAILABLE.
+          content:
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+        '404':
+          description: RESOURCE_NOT_FOUND for absent referenced locations or addressed
+            version.
+          content:
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+        '409':
+          description: ACTIVE_ROUTE_CONFLICT or LOCATION_INACTIVE.
+          content:
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+  "/api/v1/admin/routes/{id}/retire":
+    post:
+      operationId: retireRouteVersion
+      description: Requires a current active persisted ADMIN. Retires the exact addressed
+        version only. An inactive target conflicts. A new successor can reopen the
+        family.
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          "$ref": "#/components/schemas/DecimalId"
+      requestBody:
+        description: UTF-8 JSON, at most 32768 bytes.
+        required: true
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/RetireRoute"
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Route"
+        '400':
+          description: VALIDATION_FAILED, including malformed JSON and body size violations.
+          content:
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+        '401':
+          description: AUTH_REQUIRED, INVALID_TOKEN, or TOKEN_EXPIRED.
+          content:
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+        '403':
+          description: ACCESS_DENIED.
+          content:
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+        '415':
+          description: Unsupported media type.
+          content:
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+        '500':
+          description: INTERNAL_ERROR.
+          content:
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+        '503':
+          description: RETRYABLE_TRANSACTION or TEMPORARILY_UNAVAILABLE.
+          content:
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+        '404':
+          description: RESOURCE_NOT_FOUND.
+          content:
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+        '409':
+          description: ACTIVE_ROUTE_CONFLICT for an inactive version.
+          content:
+            application/problem+json:
+              schema:
+                "$ref": "#/components/schemas/Problem"
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    DecimalId:
+      type: string
+      pattern: "^[1-9][0-9]{0,18}$"
+      minLength: 1
+      maxLength: 19
+      description: >-
+        Canonical positive decimal string without leading zeroes. The inclusive
+        range is 1 through 9223372036854775807. The pattern checks syntax and
+        length. The server enforces the numeric range and rejects out-of-range
+        values with 400 VALIDATION_FAILED.
+      examples: ['1', '9007199254740993', '9223372036854775807']
+    Coordinates:
+      type: object
+      properties:
+        latitude:
+          type: number
+          minimum: -90
+          maximum: 90
+          description: JSON number with at most 6 fractional digits. Excess input
+            scale is rejected.
+        longitude:
+          type: number
+          minimum: -180
+          maximum: 180
+          description: JSON number with at most 6 fractional digits. Excess input
+            scale is rejected.
+      additionalProperties: false
+      required:
+      - latitude
+      - longitude
+    Location:
+      type: object
+      properties:
+        locationId:
+          "$ref": "#/components/schemas/DecimalId"
+        locationCode:
+          type: string
+          pattern: "^[A-Z0-9][A-Z0-9_-]{0,31}$"
+          maxLength: 32
+        name:
+          type: string
+          minLength: 1
+          maxLength: 120
+        nameTelugu:
+          anyOf:
+          - type: string
+            minLength: 1
+            maxLength: 120
+          - type: 'null'
+        district:
+          type: string
+          minLength: 1
+          maxLength: 120
+        locationType:
+          type: string
+          enum:
+          - VILLAGE
+          - TOWN
+          - JUNCTION
+          - BUS_STOP
+        coordinates:
+          anyOf:
+          - "$ref": "#/components/schemas/Coordinates"
+          - type: 'null'
+        active:
+          type: boolean
+        demo:
+          type: boolean
+      additionalProperties: false
+      required:
+      - locationId
+      - locationCode
+      - name
+      - nameTelugu
+      - district
+      - locationType
+      - coordinates
+      - active
+      - demo
+    CreateLocation:
+      type: object
+      properties:
+        locationCode:
+          type: string
+          minLength: 1
+          maxLength: 1024
+          description: ASCII input. Surrounding ASCII whitespace is trimmed and ASCII
+            letters uppercased before validation against the canonical code pattern.
+        name:
+          type: string
+          minLength: 1
+          maxLength: 120
+        nameTelugu:
+          anyOf:
+          - type: string
+            minLength: 1
+            maxLength: 120
+          - type: 'null'
+        district:
+          type: string
+          minLength: 1
+          maxLength: 120
+        locationType:
+          type: string
+          enum:
+          - VILLAGE
+          - TOWN
+          - JUNCTION
+          - BUS_STOP
+        latitude:
+          anyOf:
+          - type: number
+            minimum: -90
+            maximum: 90
+            description: JSON number with at most 6 fractional digits. Excess input
+              scale is rejected.
+          - type: 'null'
+        longitude:
+          anyOf:
+          - type: number
+            minimum: -180
+            maximum: 180
+            description: JSON number with at most 6 fractional digits. Excess input
+              scale is rejected.
+          - type: 'null'
+        demo:
+          type: boolean
+      additionalProperties: false
+      required:
+      - locationCode
+      - name
+      - district
+      - locationType
+      - demo
+      anyOf:
+      - properties:
+          latitude:
+            type: 'null'
+          longitude:
+            type: 'null'
+      - required: [latitude, longitude]
+        properties:
+          latitude:
+            type: number
+          longitude:
+            type: number
+      example:
+        locationCode: DEMO-A
+        name: Fictional Village A
+        district: Fictional District
+        locationType: VILLAGE
+        demo: true
+    UpdateLocation:
+      type: object
+      description: >-
+        Omit both coordinate members to retain the existing coordinates.
+        Supply both as numbers to set coordinates or both as null to clear them.
+        Effective coordinate changes require a location with no persisted stop
+        reference.
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 120
+        nameTelugu:
+          anyOf:
+          - type: string
+            minLength: 1
+            maxLength: 120
+          - type: 'null'
+        district:
+          type: string
+          minLength: 1
+          maxLength: 120
+        locationType:
+          type: string
+          enum:
+          - VILLAGE
+          - TOWN
+          - JUNCTION
+          - BUS_STOP
+        latitude:
+          anyOf:
+          - type: number
+            minimum: -90
+            maximum: 90
+            description: JSON number with at most 6 fractional digits. Excess input
+              scale is rejected.
+          - type: 'null'
+        longitude:
+          anyOf:
+          - type: number
+            minimum: -180
+            maximum: 180
+            description: JSON number with at most 6 fractional digits. Excess input
+              scale is rejected.
+          - type: 'null'
+        active:
+          type: boolean
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 300
+          description: Nonblank operator reason. Avoid credentials or personal data.
+      additionalProperties: false
+      oneOf:
+      - not:
+          anyOf:
+          - required: [latitude]
+          - required: [longitude]
+      - required: [latitude, longitude]
+        properties:
+          latitude:
+            type: number
+          longitude:
+            type: number
+      - required: [latitude, longitude]
+        properties:
+          latitude:
+            type: 'null'
+          longitude:
+            type: 'null'
+      anyOf:
+      - required:
+        - name
+      - required:
+        - nameTelugu
+      - required:
+        - district
+      - required:
+        - locationType
+      - required:
+        - latitude
+      - required:
+        - longitude
+      - required:
+        - active
+      example:
+        name: Fictional Village A corrected
+    StopDefinition:
+      type: object
+      properties:
+        locationId:
+          "$ref": "#/components/schemas/DecimalId"
+        sequence:
+          type: integer
+          minimum: 0
+          maximum: 49
+        distanceFromOriginKm:
+          anyOf:
+          - type: number
+            minimum: 0
+            maximum: 999999.999
+            description: JSON number with at most 3 fractional digits. Excess input
+              scale is rejected.
+          - type: 'null'
+        travelOffsetMinutes:
+          type: integer
+          minimum: 0
+          maximum: 2147483647
+      additionalProperties: false
+      required:
+      - locationId
+      - sequence
+      - travelOffsetMinutes
+    Stop:
+      type: object
+      properties:
+        routeStopId:
+          "$ref": "#/components/schemas/DecimalId"
+        locationId:
+          "$ref": "#/components/schemas/DecimalId"
+        sequence:
+          type: integer
+          minimum: 0
+          maximum: 49
+        distanceFromOriginKm:
+          anyOf:
+          - type: number
+            minimum: 0
+            maximum: 999999.999
+            description: JSON number with at most 3 fractional digits. Excess input
+              scale is rejected.
+          - type: 'null'
+        travelOffsetMinutes:
+          type: integer
+          minimum: 0
+          maximum: 2147483647
+        name:
+          type: string
+          minLength: 1
+          maxLength: 120
+      additionalProperties: false
+      required:
+      - routeStopId
+      - locationId
+      - sequence
+      - distanceFromOriginKm
+      - travelOffsetMinutes
+      - name
+    Route:
+      type: object
+      properties:
+        routeId:
+          "$ref": "#/components/schemas/DecimalId"
+        routeCode:
+          type: string
+          pattern: "^[A-Z0-9][A-Z0-9_-]{0,31}$"
+          maxLength: 32
+        version:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+        routeName:
+          type: string
+          minLength: 1
+          maxLength: 120
+        routeType:
+          type: string
+          enum:
+          - DIRECT
+          - VIA_VILLAGES
+        estimatedDistanceKm:
+          anyOf:
+          - type: number
+            minimum: 0
+            maximum: 999999.999
+            description: JSON number with at most 3 fractional digits. Excess input
+              scale is rejected.
+            exclusiveMinimum: 0
+          - type: 'null'
+        estimatedDurationMinutes:
+          anyOf:
+          - type: integer
+            minimum: 1
+            maximum: 2147483647
+          - type: 'null'
+        active:
+          type: boolean
+        demo:
+          type: boolean
+        stops:
+          type: array
+          items:
+            "$ref": "#/components/schemas/Stop"
+      additionalProperties: false
+      required:
+      - routeId
+      - routeCode
+      - version
+      - routeName
+      - routeType
+      - estimatedDistanceKm
+      - estimatedDurationMinutes
+      - active
+      - demo
+      - stops
+    CreateRoute:
+      type: object
+      properties:
+        routeCode:
+          type: string
+          minLength: 1
+          maxLength: 1024
+          description: ASCII input. Surrounding ASCII whitespace is trimmed and ASCII
+            letters uppercased before validation against the canonical code pattern.
+        routeName:
+          type: string
+          minLength: 1
+          maxLength: 120
+        routeType:
+          type: string
+          enum:
+          - DIRECT
+          - VIA_VILLAGES
+        estimatedDistanceKm:
+          anyOf:
+          - type: number
+            minimum: 0
+            maximum: 999999.999
+            description: JSON number with at most 3 fractional digits. Excess input
+              scale is rejected.
+            exclusiveMinimum: 0
+          - type: 'null'
+        estimatedDurationMinutes:
+          anyOf:
+          - type: integer
+            minimum: 1
+            maximum: 2147483647
+          - type: 'null'
+        stops:
+          type: array
+          minItems: 2
+          maxItems: 50
+          items:
+            "$ref": "#/components/schemas/StopDefinition"
+        demo:
+          type: boolean
+      additionalProperties: false
+      required:
+      - routeCode
+      - routeName
+      - routeType
+      - stops
+      - demo
+      example:
+        routeCode: DEMO-A-B-C
+        routeName: Fictional A to C
+        routeType: VIA_VILLAGES
+        estimatedDistanceKm: 12.5
+        estimatedDurationMinutes: 25
+        demo: true
+        stops:
+        - locationId: '1'
+          sequence: 0
+          distanceFromOriginKm: 0
+          travelOffsetMinutes: 0
+        - locationId: '2'
+          sequence: 1
+          distanceFromOriginKm: 6.5
+          travelOffsetMinutes: 10
+        - locationId: '3'
+          sequence: 2
+          distanceFromOriginKm: 12.5
+          travelOffsetMinutes: 25
+    CreateVersion:
+      type: object
+      properties:
+        routeName:
+          type: string
+          minLength: 1
+          maxLength: 120
+        routeType:
+          type: string
+          enum:
+          - DIRECT
+          - VIA_VILLAGES
+        estimatedDistanceKm:
+          anyOf:
+          - type: number
+            minimum: 0
+            maximum: 999999.999
+            description: JSON number with at most 3 fractional digits. Excess input
+              scale is rejected.
+            exclusiveMinimum: 0
+          - type: 'null'
+        estimatedDurationMinutes:
+          anyOf:
+          - type: integer
+            minimum: 1
+            maximum: 2147483647
+          - type: 'null'
+        stops:
+          type: array
+          minItems: 2
+          maxItems: 50
+          items:
+            "$ref": "#/components/schemas/StopDefinition"
+        demo:
+          type: boolean
+      additionalProperties: false
+      required:
+      - routeName
+      - routeType
+      - stops
+      - demo
+    RetireRoute:
+      type: object
+      properties:
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 300
+          description: Nonblank operator reason. Avoid credentials or personal data.
+      additionalProperties: false
+      required:
+      - reason
+    LocationPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            "$ref": "#/components/schemas/Location"
+        page:
+          type: integer
+          minimum: 0
+          maximum: 2147483647
+        size:
+          type: integer
+          minimum: 1
+          maximum: 100
+        totalElements:
+          type: integer
+          minimum: 0
+        totalPages:
+          type: integer
+          minimum: 0
+          maximum: 2147483647
+      additionalProperties: false
+      required:
+      - items
+      - page
+      - size
+      - totalElements
+      - totalPages
+    RoutePage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            "$ref": "#/components/schemas/Route"
+        page:
+          type: integer
+          minimum: 0
+          maximum: 2147483647
+        size:
+          type: integer
+          minimum: 1
+          maximum: 100
+        totalElements:
+          type: integer
+          minimum: 0
+        totalPages:
+          type: integer
+          minimum: 0
+          maximum: 2147483647
+      additionalProperties: false
+      required:
+      - items
+      - page
+      - size
+      - totalElements
+      - totalPages
+    Problem:
+      type: object
+      properties:
+        type:
+          type: string
+        title:
+          type: string
+        detail:
+          type: string
+        instance:
+          type: string
+        code:
+          type: string
+        traceId:
+          type: string
+        status:
+          type: integer
+          minimum: 400
+          maximum: 599
+      required:
+      - type
+      - title
+      - detail
+      - instance
+      - code
+      - traceId
+      - status

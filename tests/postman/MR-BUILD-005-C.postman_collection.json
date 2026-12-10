@@ -1,0 +1,529 @@
+{
+  "info": {
+    "name": "ManaRoute MR-BUILD-005-C Route Catalog",
+    "description": "Fictional data only. Obtain a current ADMIN token separately on a disposable database, then set adminToken locally. Create two distinct locations and set the origin/destination IDs before running the route requests.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "List locations",
+      "request": {
+        "method": "GET",
+        "auth": {
+          "type": "noauth"
+        },
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/locations",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "locations"
+          ],
+          "query": [
+            {
+              "key": "search",
+              "value": "Fictional",
+              "disabled": true
+            },
+            {
+              "key": "page",
+              "value": "0",
+              "disabled": true
+            },
+            {
+              "key": "size",
+              "value": "20",
+              "disabled": true
+            },
+            {
+              "key": "includeInactive",
+              "value": "true",
+              "disabled": true
+            }
+          ]
+        },
+        "description": "Public active catalog. Enable the inactive toggle only after setting this request to bearer authentication with the admin token."
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Get location",
+      "request": {
+        "method": "GET",
+        "auth": {
+          "type": "noauth"
+        },
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/locations/{{locationId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "locations",
+            "{{locationId}}"
+          ]
+        },
+        "description": "Use a created active location ID. Inactive detail requires admin authentication."
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "List routes",
+      "request": {
+        "method": "GET",
+        "auth": {
+          "type": "noauth"
+        },
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/routes",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "routes"
+          ],
+          "query": [
+            {
+              "key": "originId",
+              "value": "{{originId}}",
+              "disabled": true
+            },
+            {
+              "key": "destinationId",
+              "value": "{{destinationId}}",
+              "disabled": true
+            },
+            {
+              "key": "page",
+              "value": "0",
+              "disabled": true
+            },
+            {
+              "key": "size",
+              "value": "20",
+              "disabled": true
+            },
+            {
+              "key": "includeInactive",
+              "value": "true",
+              "disabled": true
+            }
+          ]
+        },
+        "description": "Enable both OD parameters together. An ADMIN bearer is required whenever includeInactive is supplied."
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Get route version",
+      "request": {
+        "method": "GET",
+        "auth": {
+          "type": "noauth"
+        },
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/routes/{{routeId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "routes",
+            "{{routeId}}"
+          ]
+        },
+        "description": "Use an active version ID for this anonymous read."
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Create location",
+      "request": {
+        "method": "POST",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{adminToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/admin/locations",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "admin",
+            "locations"
+          ]
+        },
+        "description": "Run twice with distinct fictional codes. Copy the first locationId to originId and the second to destinationId.",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"locationCode\": \"{{locationCode}}\",\n  \"name\": \"Fictional Village\",\n  \"nameTelugu\": null,\n  \"district\": \"Fictional District\",\n  \"locationType\": \"VILLAGE\",\n  \"latitude\": null,\n  \"longitude\": null,\n  \"demo\": true\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 201\", function () { pm.response.to.have.status(201); });",
+              "pm.test(\"Location returned\", function () { pm.expect(pm.response.headers.has(\"Location\")).to.eql(true); });",
+              "if (pm.response.code === 201) pm.collectionVariables.set(\"locationId\", pm.response.json().locationId);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Update location",
+      "request": {
+        "method": "PATCH",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{adminToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/admin/locations/{{locationId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "admin",
+            "locations",
+            "{{locationId}}"
+          ]
+        },
+        "description": "A metadata-only update. An effective active-state change requires a reason.",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Fictional Village corrected\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Create route family",
+      "request": {
+        "method": "POST",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{adminToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/admin/routes",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "admin",
+            "routes"
+          ]
+        },
+        "description": "",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"routeCode\": \"{{routeCode}}\",\n  \"routeName\": \"Fictional Village Corridor\",\n  \"routeType\": \"DIRECT\",\n  \"estimatedDistanceKm\": 6,\n  \"estimatedDurationMinutes\": 12,\n  \"stops\": [\n    {\n      \"locationId\": \"{{originId}}\",\n      \"sequence\": 0,\n      \"distanceFromOriginKm\": 0,\n      \"travelOffsetMinutes\": 0\n    },\n    {\n      \"locationId\": \"{{destinationId}}\",\n      \"sequence\": 1,\n      \"distanceFromOriginKm\": 6,\n      \"travelOffsetMinutes\": 12\n    }\n  ],\n  \"demo\": true\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 201\", function () { pm.response.to.have.status(201); });",
+              "pm.test(\"Location returned\", function () { pm.expect(pm.response.headers.has(\"Location\")).to.eql(true); });",
+              "if (pm.response.code === 201) pm.collectionVariables.set(\"routeId\", pm.response.json().routeId);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Create successor version",
+      "request": {
+        "method": "POST",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{adminToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/admin/routes/{{routeId}}/versions",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "admin",
+            "routes",
+            "{{routeId}}",
+            "versions"
+          ]
+        },
+        "description": "The resulting routeId is the new active version.",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"routeName\": \"Fictional Village Corridor revised\",\n  \"routeType\": \"DIRECT\",\n  \"estimatedDistanceKm\": 6,\n  \"estimatedDurationMinutes\": 12,\n  \"stops\": [\n    {\n      \"locationId\": \"{{originId}}\",\n      \"sequence\": 0,\n      \"distanceFromOriginKm\": 0,\n      \"travelOffsetMinutes\": 0\n    },\n    {\n      \"locationId\": \"{{destinationId}}\",\n      \"sequence\": 1,\n      \"distanceFromOriginKm\": 6,\n      \"travelOffsetMinutes\": 12\n    }\n  ],\n  \"demo\": true\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 201\", function () { pm.response.to.have.status(201); });",
+              "pm.test(\"Location returned\", function () { pm.expect(pm.response.headers.has(\"Location\")).to.eql(true); });",
+              "if (pm.response.code === 201) pm.collectionVariables.set(\"routeId\", pm.response.json().routeId);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Retire active version",
+      "request": {
+        "method": "POST",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{adminToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/admin/routes/{{routeId}}/retire",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "admin",
+            "routes",
+            "{{routeId}}",
+            "retire"
+          ]
+        },
+        "description": "",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"reason\": \"Fictional catalog verification retirement\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });"
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://127.0.0.1:8080",
+      "type": "string"
+    },
+    {
+      "key": "adminToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "locationId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "originId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "destinationId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "routeId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "locationCode",
+      "value": "DEMO-VILLAGE-A",
+      "type": "string"
+    },
+    {
+      "key": "routeCode",
+      "value": "DEMO-A-B",
+      "type": "string"
+    }
+  ]
+}

@@ -1,6 +1,6 @@
 # PostgreSQL design — approved logical specification
 
-PostgreSQL 17, BIGINT identity, TIMESTAMPTZ/Instant UTC, NUMERIC(12,2)/BigDecimal, enum values with checks, Flyway and Hibernate validation. Use READ COMMITTED plus pessimistic locks. The [dictionary](DATA_DICTIONARY.md) defines 18 P0 tables and three deferred P1 tables. Implemented tables are `users`, `driver_profiles`, `vehicles` and `audit_logs` across V1 and V1.1. Flyway's history table is infrastructure metadata.
+PostgreSQL 17, BIGINT identity, TIMESTAMPTZ/Instant UTC, NUMERIC(12,2)/BigDecimal, enum values with checks, Flyway and Hibernate validation. Use READ COMMITTED plus pessimistic locks. The [dictionary](DATA_DICTIONARY.md) defines 18 P0 tables and three deferred P1 tables. V1 and V1.1 implement `users`, `driver_profiles`, `vehicles` and `audit_logs`. V2 adds `locations`, `routes` and `route_stops`, bringing implementation and independent acceptance to seven domain tables. Flyway's history table is infrastructure metadata.
 
 ## Integrity and history
 
@@ -42,7 +42,7 @@ MR4-D01 revises the migration order as follows. The P0 logical inventory stays a
 | --- | --- |
 | V1 | Identity and vehicles. Published SQL remains byte-for-byte intact. |
 | V1.1 | Early audit foundation, explicit profile and vehicle revisions, and the independent administrative hold. [Physical contract](DATA_DICTIONARY.md#v11-physical-contract) |
-| V2 | Locations, route versions and stops |
+| V2 | Locations, route versions and stops. [Physical contract](DATA_DICTIONARY.md#v2-physical-contract) |
 | V3 | Trips, segments and events |
 | V4 | Trip and reference fares and quotes |
 | V5 | Travel requests and proposals |
@@ -52,5 +52,7 @@ MR4-D01 revises the migration order as follows. The P0 logical inventory stays a
 Later GPS and bus migrations remain optional. Create dependent FKs, constraints and minimum indexes with the migration that introduces each table. Each write needs its dependent migrations before enablement. Driver and vehicle administration requires V1.1 and transactional auditing. Trip and demand workflows require their full migration dependencies and the [MR4-D08 integration gate](../architecture/DOMAIN_STATE_MACHINES.md#trip-and-demand-release-gate). Validate fresh migration, upgrade from V1, restart, checksums and integrity constraints. Preserve applied versions.
 
 The repository uses `classpath:db/migration` with Flyway's standard naming. Flyway 12.11.0 applied `V1_1__audit_foundation.sql` as version `1.1` after V1 on a fresh install and on an actual V1 upgrade. V1 retained checksum `-449873355` and repeated startup kept migration history intact. [V1.1 migration](../../backend/src/main/resources/db/migration/V1_1__audit_foundation.sql) · [MR-BUILD-004-B execution evidence](../../evidence/04-test/MR-BUILD-004-B.md)
+
+V2 creates the three catalog tables without seed data or changes to V1 and V1.1. The database enforces row integrity and the catalog repositories supply the ordered location and permanent anchor locks. MR-BUILD-005-C adds complete-definition and active-location validation, immutable fixed-terminal versioning, and atomic activation, retirement and auditing. Catalog commands use the existing schema. [V2 approval](../decisions/MR-BUILD-005-ARCHITECTURE-ADDENDUM.md) · [Catalog transaction design](../architecture/TRANSACTION_AND_LOCK_MATRIX.md#catalog-transactions)
 
 Keep synthetic fixtures in a demo profile, e.g. A→B→C→D offsets 0, 10, 20, 35 minutes, with a bypass A→D and reverse route as separate directions. Example fares A→B ₹15, B→C ₹15, A→C ₹25 are fictional. Exercise normal services for demo writes. Never seed production credentials or print private contact data. See [test coverage](../requirements/TRACEABILITY_MATRIX.md).
