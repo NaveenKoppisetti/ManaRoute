@@ -24,8 +24,7 @@ This table preserves the original rationale and alternatives. **Approved** refer
 
 | Gate | Confirmation still needed |
 | --- | --- |
-| MR-BUILD-001 initialization | Select and record compatible exact Spring Boot, Maven wrapper, Flyway and Testcontainers versions for Java 21. Use a disposable PostgreSQL 17 test database. These are initialization checks, and no design issue blocks planning the foundation. |
 | Authentication and production | Confirm the recommended signing profile, production issuer/audience/origins and operator secret distribution, plus the actual trusted proxy chain and data-retention durations. Use the approved controls throughout. Do not publish auth until material choices and checks are resolved. |
 | Live demo | Verify provider compatibility, free-tier terms, quotas, sleep, access and TLS. Obtain authorization before provisioning or deploying. Keep the verified local release as fallback. |
 | Field operation/P1 | Obtain separate authorization and validate fares, route and operator data, permits, disclosure, consent and external sources before activation. |
-| Git baseline | Review an explicit allowlist and evidence redaction before separately authorized staging, scanning, and initial commit. |
+| Git publication | The initial baseline is recorded at `753b65f`. Review the intended changes and redacted evidence before separately authorized staging, scanning and publication of MR-BUILD-004. |

@@ -6,6 +6,7 @@ import java.util.Arrays;
 import java.util.List;
 
 import com.manaroute.common.api.ApiProblems;
+import com.manaroute.vehicle.AdminVehicleController;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.beans.factory.annotation.Value;
@@ -35,10 +36,17 @@ import org.springframework.web.cors.DefaultCorsProcessor;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 import org.springframework.web.filter.CorsFilter;
 
+import static com.manaroute.driver.AdminDriverController.APPROVAL;
+import static com.manaroute.driver.AdminDriverController.DRIVERS;
+import static com.manaroute.driver.DriverManagementController.AVAILABILITY;
+import static com.manaroute.driver.DriverManagementController.PROFILE;
 import static com.manaroute.identity.IdentityController.DRIVER_REGISTRATION;
 import static com.manaroute.identity.IdentityController.LOGIN;
 import static com.manaroute.identity.IdentityController.PASSENGER_REGISTRATION;
 import static com.manaroute.identity.IdentityController.SELF;
+import static com.manaroute.vehicle.AdminVehicleController.VERIFICATION;
+import static com.manaroute.vehicle.VehicleManagementController.VEHICLE;
+import static com.manaroute.vehicle.VehicleManagementController.VEHICLES;
 
 @Configuration(proxyBeanMethods = false)
 @ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
@@ -52,6 +60,15 @@ class SecurityConfiguration {
                                          @Value("${manaroute.cors-origins}") String configuredOrigins) {
         var paths = PathPatternRequestMatcher.withDefaults();
         var self = new OrRequestMatcher(paths.matcher(HttpMethod.GET, SELF), paths.matcher(HttpMethod.PATCH, SELF));
+        var management = new OrRequestMatcher(
+                paths.matcher(HttpMethod.GET, PROFILE), paths.matcher(HttpMethod.PATCH, AVAILABILITY),
+                paths.matcher(HttpMethod.GET, VEHICLES), paths.matcher(HttpMethod.POST, VEHICLES),
+                paths.matcher(HttpMethod.PATCH, VEHICLE));
+        var administration = new OrRequestMatcher(
+                paths.matcher(HttpMethod.GET, DRIVERS), paths.matcher(HttpMethod.PATCH, APPROVAL),
+                paths.matcher(HttpMethod.GET, AdminVehicleController.VEHICLES),
+                paths.matcher(HttpMethod.PATCH, VERIFICATION));
+        var protectedRoutes = new OrRequestMatcher(self, management, administration);
         var bearer = new DefaultBearerTokenResolver();
 
         return http
@@ -64,7 +81,7 @@ class SecurityConfiguration {
                 .addFilterAt(cors(configuredOrigins, environment.matchesProfiles("prod")), CorsFilter.class)
                 .exceptionHandling(exceptions -> exceptions
                         .authenticationEntryPoint((request, response, exception) -> {
-                            if (self.matches(request)) {
+                            if (protectedRoutes.matches(request)) {
                                 String code = exception instanceof InsufficientAuthenticationException
                                         ? "AUTH_REQUIRED" : "INVALID_TOKEN";
                                 writeAuthenticationProblem(response, code);
@@ -77,7 +94,7 @@ class SecurityConfiguration {
                                 writeProblem(new ServletServerHttpResponse(response),
                                         HttpStatus.FORBIDDEN, "ACCESS_DENIED")))
                 .oauth2ResourceServer(resource -> resource
-                        .bearerTokenResolver(request -> self.matches(request) ? bearer.resolve(request) : null)
+                        .bearerTokenResolver(request -> protectedRoutes.matches(request) ? bearer.resolve(request) : null)
                         .authenticationEntryPoint((request, response, exception) -> {
                             if (exception instanceof CurrentAccountAuthentication.AccountLookupFailure lookup) {
                                 var problem = lookup.problem();
@@ -93,6 +110,8 @@ class SecurityConfiguration {
                         .requestMatchers(HttpMethod.POST, PASSENGER_REGISTRATION, DRIVER_REGISTRATION, LOGIN)
                         .permitAll()
                         .requestMatchers(self).authenticated()
+                        .requestMatchers(management).hasRole("DRIVER")
+                        .requestMatchers(administration).hasRole("ADMIN")
                         .anyRequest().denyAll())
                 .build();
     }
@@ -130,6 +149,15 @@ class SecurityConfiguration {
             source.registerCorsConfiguration(path, corsPolicy(origins, List.of("POST")));
         }
         source.registerCorsConfiguration(SELF, corsPolicy(origins, List.of("GET", "PATCH")));
+        source.registerCorsConfiguration(PROFILE, corsPolicy(origins, List.of("GET")));
+        source.registerCorsConfiguration(AVAILABILITY, corsPolicy(origins, List.of("PATCH")));
+        source.registerCorsConfiguration(VEHICLES, corsPolicy(origins, List.of("GET", "POST")));
+        source.registerCorsConfiguration(VEHICLE, corsPolicy(origins, List.of("PATCH")));
+        source.registerCorsConfiguration(DRIVERS, corsPolicy(origins, List.of("GET")));
+        source.registerCorsConfiguration(APPROVAL, corsPolicy(origins, List.of("PATCH")));
+        source.registerCorsConfiguration(AdminVehicleController.VEHICLES,
+                corsPolicy(origins, List.of("GET")));
+        source.registerCorsConfiguration(VERIFICATION, corsPolicy(origins, List.of("PATCH")));
         var filter = new CorsFilter(source);
         filter.setCorsProcessor(new DefaultCorsProcessor() {
             @Override

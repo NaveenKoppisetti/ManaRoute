@@ -14,3 +14,17 @@ Return application/problem+json (RFC 9457). Required fields are type (stable pro
 | 503 | TEMPORARILY_UNAVAILABLE, RETRYABLE_TRANSACTION. Roll back retryable lock timeouts and deadlocks. Retry the same operation and key for a keyed command. |
 
 Use TRIP_NOT_BOOKABLE when the planned pickup cutoff has passed and the stop is not yet reached, or when trip state makes booking ineligible. Use the specific applicable domain problem for each conflict and test precedence for invalid ownership, invalid state and exact quote mismatches. Never return SQL, tokens, credentials, or stack traces.
+
+## MR-BUILD-004 management problems
+
+Management uses the existing error codes for request syntax, authentication, authorization, ownership, duplicate registration and database failures. D implements the two transition conflicts and stale review conflict. The last two entries apply to future trip workflows.
+
+| HTTP | Code | Condition and recovery |
+| --- | --- | --- |
+| 409 | `INVALID_DRIVER_APPROVAL_TRANSITION` | Valid current review revision with a disallowed approval transition. Choose a permitted action for the current state. |
+| 409 | `INVALID_VEHICLE_VERIFICATION_TRANSITION` | Valid current review revision with a disallowed verification transition. For example, a rejected vehicle requires eligible resubmission before verification. |
+| 409 | `STALE_ADMIN_REVIEW` | Locked revision differs from the valid supplied revision. Refresh and review the current resource. |
+| 403 | `VEHICLE_ADMINISTRATIVELY_RESTRICTED` | Future operational request would use an assigned or authorized vehicle under a hold. Keep `VEHICLE_NOT_VERIFIED` for independent verification failure. A driver's ordinary activation changes the preference alone and never clears the hold. |
+| 409 | `INCOMPATIBLE_TRIP_OBLIGATIONS` | Future voluntary vehicle edit or deactivation conflicts with current obligations. Reconcile those obligations first. A safety revocation uses the handoff path. Schedule conflict codes still apply to time overlap. |
+
+Authenticate first and enforce the route role before parsing or resource details. Validate request syntax and decimal identifiers as 400 `VALIDATION_FAILED`. Resolve resource scope before checking target state, using indistinguishable 404 `RESOURCE_NOT_FOUND` for absent and foreign private resources. Then enforce actor eligibility and, for admin writes, compare the well-formed revision under lock before transition evaluation. Use 403 `DRIVER_NOT_APPROVED` for unapproved enable and 403 `ACCESS_DENIED` for other prohibited self actions. Recognized duplicate registration constraint failures return 409 `VEHICLE_ALREADY_EXISTS` after rollback with no owner details. Known deadlocks or lock failures return 503 `RETRYABLE_TRANSACTION`, recognized connectivity or transaction-start failures return 503 `TEMPORARILY_UNAVAILABLE`, and unexpected failures including exhausted revisions return 500 `INTERNAL_ERROR`. Classify audit storage failures after rollback using the same database rules. All problems remain sanitized and private.

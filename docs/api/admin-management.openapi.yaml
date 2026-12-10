@@ -1,0 +1,578 @@
+openapi: 3.1.0
+info:
+  title: ManaRoute Administrator Management API
+  version: 0.1.0
+  description: The four MR-BUILD-004-D operations require the current active ADMIN
+    account.
+servers:
+- url: http://localhost:8080
+  description: Local verification
+security:
+- bearerAuth: []
+paths:
+  "/api/v1/admin/drivers":
+    get:
+      operationId: listAdministrativeDrivers
+      summary: List drivers for review
+      description: Filters by required approval status and sorts by driver ID ascending.
+      parameters:
+      - name: approvalStatus
+        in: query
+        required: true
+        schema:
+          type: string
+          enum:
+          - PENDING
+          - APPROVED
+          - REJECTED
+          - SUSPENDED
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 0
+          maximum: 2147483647
+          default: 0
+        description: Zero-based page. The page times size must fit a signed 32-bit
+          offset.
+      - name: size
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 20
+      responses:
+        '200':
+          description: Current resource or filtered page.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+              example: no-cache, no-store
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/DriverPage"
+        '400':
+          "$ref": "#/components/responses/Invalid"
+        '401':
+          "$ref": "#/components/responses/Authentication"
+        '403':
+          "$ref": "#/components/responses/Forbidden"
+        '500':
+          "$ref": "#/components/responses/Internal"
+        '503':
+          "$ref": "#/components/responses/Unavailable"
+  "/api/v1/admin/drivers/{id}/approval":
+    patch:
+      operationId: reviewDriverApproval
+      summary: Review a driver's approval
+      description: PENDING can become APPROVED or REJECTED. APPROVED can become SUSPENDED.
+        REJECTED and SUSPENDED can become APPROVED after fresh review. Entering APPROVED
+        records actor and UTC time. Every effective decision clears availability.
+        Leaving APPROVED clears current approval metadata. A current no-op preserves
+        timestamps and adds no audit event. A stale revision always conflicts.
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          "$ref": "#/components/schemas/DecimalId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/ApprovalRequest"
+            example:
+              approvalStatus: APPROVED
+              reason: Fictional review
+              expectedRevision: '0'
+      responses:
+        '200':
+          description: Current resource or filtered page.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+              example: no-cache, no-store
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/DriverResponse"
+        '400':
+          "$ref": "#/components/responses/Invalid"
+        '401':
+          "$ref": "#/components/responses/Authentication"
+        '403':
+          "$ref": "#/components/responses/Forbidden"
+        '404':
+          "$ref": "#/components/responses/Missing"
+        '409':
+          "$ref": "#/components/responses/DriverConflict"
+        '500':
+          "$ref": "#/components/responses/Internal"
+        '503':
+          "$ref": "#/components/responses/Unavailable"
+  "/api/v1/admin/vehicles":
+    get:
+      operationId: listAdministrativeVehicles
+      summary: List vehicles for review
+      description: Filters combine when both are provided. Active, inactive and held
+        vehicles are included. Sorts by vehicle ID ascending.
+      parameters:
+      - name: driverId
+        in: query
+        required: false
+        schema:
+          "$ref": "#/components/schemas/DecimalId"
+      - name: verificationStatus
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - PENDING
+          - VERIFIED
+          - REJECTED
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 0
+          maximum: 2147483647
+          default: 0
+        description: Zero-based page. The page times size must fit a signed 32-bit
+          offset.
+      - name: size
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 20
+      responses:
+        '200':
+          description: Current resource or filtered page.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+              example: no-cache, no-store
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/VehiclePage"
+        '400':
+          "$ref": "#/components/responses/Invalid"
+        '401':
+          "$ref": "#/components/responses/Authentication"
+        '403':
+          "$ref": "#/components/responses/Forbidden"
+        '500':
+          "$ref": "#/components/responses/Internal"
+        '503':
+          "$ref": "#/components/responses/Unavailable"
+  "/api/v1/admin/vehicles/{id}/verification":
+    patch:
+      operationId: reviewVehicleVerification
+      summary: Review a vehicle or change its administrative hold
+      description: Permits PENDING to VERIFIED or REJECTED and VERIFIED to REJECTED.
+        A VERIFIED review always supplies independently reviewed capacity and may
+        correct it. Hold imposition and release are independent of verification. The
+        owner's ordinary active preference remains owner-controlled. An effective
+        combined review advances the revision once and appends one audit event. A
+        current no-op preserves state and a stale revision always conflicts.
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          "$ref": "#/components/schemas/DecimalId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/VerificationRequest"
+            examples:
+              verify:
+                summary: Verify and establish permitted capacity
+                value:
+                  verificationStatus: VERIFIED
+                  verifiedPassengerCapacity: 3
+                  reason: Fictional vehicle review
+                  expectedRevision: '0'
+              hold:
+                summary: Impose a hold while preserving verification
+                value:
+                  administrativeHold: true
+                  reason: Fictional safety review
+                  expectedRevision: '1'
+      responses:
+        '200':
+          description: Current resource or filtered page.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+              example: no-cache, no-store
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/VehicleResponse"
+        '400':
+          "$ref": "#/components/responses/Invalid"
+        '401':
+          "$ref": "#/components/responses/Authentication"
+        '403':
+          "$ref": "#/components/responses/Forbidden"
+        '404':
+          "$ref": "#/components/responses/Missing"
+        '409':
+          "$ref": "#/components/responses/VehicleConflict"
+        '500':
+          "$ref": "#/components/responses/Internal"
+        '503':
+          "$ref": "#/components/responses/Unavailable"
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  responses:
+    Invalid:
+      description: VALIDATION_FAILED. Malformed query, path or request field, or body
+        over 8192 bytes.
+      headers:
+        Cache-Control:
+          schema:
+            type: string
+          example: no-cache, no-store
+      content:
+        application/problem+json:
+          schema:
+            "$ref": "#/components/schemas/Problem"
+    Authentication:
+      description: AUTH_REQUIRED, INVALID_TOKEN or TOKEN_EXPIRED.
+      headers:
+        Cache-Control:
+          schema:
+            type: string
+          example: no-cache, no-store
+        WWW-Authenticate:
+          schema:
+            type: string
+          example: Bearer
+      content:
+        application/problem+json:
+          schema:
+            "$ref": "#/components/schemas/Problem"
+    Forbidden:
+      description: ACCESS_DENIED for an active account without ADMIN role.
+      headers:
+        Cache-Control:
+          schema:
+            type: string
+          example: no-cache, no-store
+      content:
+        application/problem+json:
+          schema:
+            "$ref": "#/components/schemas/Problem"
+    Missing:
+      description: RESOURCE_NOT_FOUND for a valid identifier without a target.
+      headers:
+        Cache-Control:
+          schema:
+            type: string
+          example: no-cache, no-store
+      content:
+        application/problem+json:
+          schema:
+            "$ref": "#/components/schemas/Problem"
+    DriverConflict:
+      description: STALE_ADMIN_REVIEW or INVALID_DRIVER_APPROVAL_TRANSITION.
+      headers:
+        Cache-Control:
+          schema:
+            type: string
+          example: no-cache, no-store
+      content:
+        application/problem+json:
+          schema:
+            "$ref": "#/components/schemas/Problem"
+    VehicleConflict:
+      description: STALE_ADMIN_REVIEW or INVALID_VEHICLE_VERIFICATION_TRANSITION.
+      headers:
+        Cache-Control:
+          schema:
+            type: string
+          example: no-cache, no-store
+      content:
+        application/problem+json:
+          schema:
+            "$ref": "#/components/schemas/Problem"
+    Internal:
+      description: INTERNAL_ERROR, including revision overflow or an unexpected persistence
+        failure.
+      headers:
+        Cache-Control:
+          schema:
+            type: string
+          example: no-cache, no-store
+      content:
+        application/problem+json:
+          schema:
+            "$ref": "#/components/schemas/Problem"
+    Unavailable:
+      description: TEMPORARILY_UNAVAILABLE or RETRYABLE_TRANSACTION for retryable
+        database contention.
+      headers:
+        Cache-Control:
+          schema:
+            type: string
+          example: no-cache, no-store
+      content:
+        application/problem+json:
+          schema:
+            "$ref": "#/components/schemas/Problem"
+  schemas:
+    DecimalId:
+      type: string
+      description: Canonical positive decimal signed BIGINT up to 9223372036854775807.
+      pattern: "^[1-9][0-9]{0,18}$"
+      maxLength: 19
+      examples:
+      - '1'
+      - '9007199254740993'
+    Revision:
+      type: string
+      description: Canonical nonnegative decimal signed BIGINT up to 9223372036854775807.
+        JSON numbers are rejected.
+      pattern: "^(0|[1-9][0-9]{0,18})$"
+      maxLength: 19
+      examples:
+      - '0'
+      - '9007199254740993'
+    Reason:
+      type: string
+      description: Required operational reason. Nonblank, at most 300 Unicode characters,
+        and free of NUL. Do not include credentials or unnecessary personal data.
+      minLength: 1
+      maxLength: 300
+    ApprovalRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        approvalStatus:
+          type: string
+          enum:
+          - PENDING
+          - APPROVED
+          - REJECTED
+          - SUSPENDED
+        reason:
+          "$ref": "#/components/schemas/Reason"
+        expectedRevision:
+          "$ref": "#/components/schemas/Revision"
+      required:
+      - approvalStatus
+      - reason
+      - expectedRevision
+    VerificationRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        verificationStatus:
+          type: string
+          enum:
+          - PENDING
+          - VERIFIED
+          - REJECTED
+        verifiedPassengerCapacity:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+          format: int32
+        administrativeHold:
+          type: boolean
+        reason:
+          "$ref": "#/components/schemas/Reason"
+        expectedRevision:
+          "$ref": "#/components/schemas/Revision"
+      required:
+      - reason
+      - expectedRevision
+      anyOf:
+      - required:
+        - verificationStatus
+      - required:
+        - administrativeHold
+      if:
+        properties:
+          verificationStatus:
+            const: VERIFIED
+        required:
+        - verificationStatus
+      then:
+        required:
+        - verifiedPassengerCapacity
+      else:
+        not:
+          required:
+          - verifiedPassengerCapacity
+    DriverResponse:
+      type: object
+      additionalProperties: false
+      properties:
+        driverId:
+          "$ref": "#/components/schemas/DecimalId"
+        userId:
+          "$ref": "#/components/schemas/DecimalId"
+        approvalStatus:
+          type: string
+          enum:
+          - PENDING
+          - APPROVED
+          - REJECTED
+          - SUSPENDED
+        available:
+          type: boolean
+        approvedAt:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        revision:
+          "$ref": "#/components/schemas/Revision"
+      required:
+      - driverId
+      - userId
+      - approvalStatus
+      - available
+      - approvedAt
+      - revision
+    VehicleResponse:
+      type: object
+      additionalProperties: false
+      properties:
+        vehicleId:
+          "$ref": "#/components/schemas/DecimalId"
+        driverId:
+          "$ref": "#/components/schemas/DecimalId"
+        registrationNumber:
+          type: string
+        passengerCapacity:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+        verificationStatus:
+          type: string
+          enum:
+          - PENDING
+          - VERIFIED
+          - REJECTED
+        active:
+          type: boolean
+        administrativeHold:
+          type: boolean
+        revision:
+          "$ref": "#/components/schemas/Revision"
+      required:
+      - vehicleId
+      - driverId
+      - registrationNumber
+      - passengerCapacity
+      - verificationStatus
+      - active
+      - administrativeHold
+      - revision
+    DriverPage:
+      type: object
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            "$ref": "#/components/schemas/DriverResponse"
+        page:
+          type: integer
+          minimum: 0
+        size:
+          type: integer
+          minimum: 1
+          maximum: 100
+        totalElements:
+          type: integer
+          minimum: 0
+        totalPages:
+          type: integer
+          minimum: 0
+      required:
+      - items
+      - page
+      - size
+      - totalElements
+      - totalPages
+    VehiclePage:
+      type: object
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            "$ref": "#/components/schemas/VehicleResponse"
+        page:
+          type: integer
+          minimum: 0
+        size:
+          type: integer
+          minimum: 1
+          maximum: 100
+        totalElements:
+          type: integer
+          minimum: 0
+        totalPages:
+          type: integer
+          minimum: 0
+      required:
+      - items
+      - page
+      - size
+      - totalElements
+      - totalPages
+    Problem:
+      type: object
+      additionalProperties: false
+      properties:
+        type:
+          type: string
+          format: uri
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        instance:
+          type: string
+          format: uri
+        code:
+          type: string
+        traceId:
+          type: string
+          format: uuid
+      required:
+      - type
+      - title
+      - status
+      - detail
+      - instance
+      - code
+      - traceId

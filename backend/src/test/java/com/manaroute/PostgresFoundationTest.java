@@ -58,6 +58,10 @@ class PostgresFoundationTest {
                             .containsEntry("version", "1")
                             .containsEntry("script", "V1__identity_and_vehicles.sql")
                             .containsEntry("success", true),
+                    audit -> assertThat(audit)
+                            .containsEntry("version", "1.1")
+                            .containsEntry("script", "V1_1__audit_foundation.sql")
+                            .containsEntry("success", true),
                     fixture -> assertThat(fixture)
                             .containsEntry("version", null)
                             .containsEntry("script", "R__foundation_probe.sql")

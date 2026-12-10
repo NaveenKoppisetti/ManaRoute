@@ -49,6 +49,12 @@ public class Vehicle {
     @Column(name = "is_active", nullable = false)
     private boolean active;
 
+    @Column(name = "revision", nullable = false)
+    private long revision;
+
+    @Column(name = "has_administrative_hold", nullable = false)
+    private boolean hasAdministrativeHold;
+
     @CreationTimestamp(source = SourceType.DB)
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
@@ -96,6 +102,54 @@ public class Vehicle {
 
     public boolean isActive() {
         return active;
+    }
+
+    public long getRevision() {
+        return revision;
+    }
+
+    public boolean hasAdministrativeHold() {
+        return hasAdministrativeHold;
+    }
+
+    /** Apply an ordinary active change to a vehicle locked by the owning transaction. */
+    void changeActive(boolean active) {
+        editByOwner(registrationNumber, passengerCapacity, active);
+    }
+
+    /** Apply the complete validated owner edit while the vehicle is locked. */
+    boolean editByOwner(String registrationNumber, int passengerCapacity, boolean active) {
+        boolean materialChange = !this.registrationNumber.equals(registrationNumber)
+                || this.passengerCapacity != passengerCapacity;
+        if (!materialChange && this.active == active) {
+            return false;
+        }
+        revision = Math.incrementExact(revision);
+        this.registrationNumber = registrationNumber;
+        this.passengerCapacity = passengerCapacity;
+        this.active = active;
+        if (materialChange) {
+            verificationStatus = VerificationStatus.PENDING;
+        }
+        return true;
+    }
+
+    boolean permitsVerification(VerificationStatus requested) {
+        return verificationStatus == requested
+                || (verificationStatus == VerificationStatus.PENDING && requested == VerificationStatus.VERIFIED)
+                || (verificationStatus != VerificationStatus.REJECTED && requested == VerificationStatus.REJECTED);
+    }
+
+    /** Apply the validated administrative fields while preserving all owner-controlled properties. */
+    boolean applyAdministration(VerificationStatus verification, int capacity, boolean hold) {
+        if (verificationStatus == verification && passengerCapacity == capacity && hasAdministrativeHold == hold) {
+            return false;
+        }
+        revision = Math.incrementExact(revision);
+        verificationStatus = verification;
+        passengerCapacity = capacity;
+        hasAdministrativeHold = hold;
+        return true;
     }
 
     public Instant getCreatedAt() {

@@ -31,6 +31,12 @@ public final class ApiProblems {
             case "INVALID_CREDENTIALS" -> create(status, new Description(code, "The email or password is incorrect."));
             case "INVALID_TOKEN" -> create(status, new Description(code, "The bearer token is invalid."));
             case "TOKEN_EXPIRED" -> create(status, new Description(code, "The bearer token has expired."));
+            case "DRIVER_NOT_APPROVED" -> create(status, new Description(code, "Driver approval is required."));
+            case "STALE_ADMIN_REVIEW" -> create(status, new Description(code, "Refresh the resource before reviewing it."));
+            case "INVALID_DRIVER_APPROVAL_TRANSITION" ->
+                    create(status, new Description(code, "The requested driver approval transition is not allowed."));
+            case "INVALID_VEHICLE_VERIFICATION_TRANSITION" ->
+                    create(status, new Description(code, "The requested vehicle verification transition is not allowed."));
             case "EMAIL_ALREADY_EXISTS" -> create(status, new Description(code, "The email is already registered."));
             case "VEHICLE_ALREADY_EXISTS" -> create(status, new Description(code, "The vehicle is already registered."));
             case "RETRYABLE_TRANSACTION" -> create(status, new Description(code, "Retry the operation."));

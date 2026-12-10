@@ -23,6 +23,14 @@ public final class ApiFailure extends RuntimeException {
         return new ApiFailure(HttpStatus.BAD_REQUEST, "VALIDATION_FAILED");
     }
 
+    public static ApiFailure notFound() {
+        return new ApiFailure(HttpStatus.NOT_FOUND, "RESOURCE_NOT_FOUND");
+    }
+
+    public static ApiFailure accessDenied() {
+        return new ApiFailure(HttpStatus.FORBIDDEN, "ACCESS_DENIED");
+    }
+
     public static ApiFailure rateLimited(long retryAfter) {
         return new ApiFailure(HttpStatus.TOO_MANY_REQUESTS, "RATE_LIMIT_EXCEEDED", retryAfter);
     }

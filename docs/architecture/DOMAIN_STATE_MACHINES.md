@@ -2,14 +2,68 @@
 
 **Approved P0 contract.** See ADR-001 through ADR-003 and [PD-02 through PD-06](../decisions/APPROVED_TECHNICAL_BASELINE.md).
 
+## Driver approval and availability
+
+MR4-D02 and MR4-D03 govern active driver accounts. Registration creates a PENDING profile with availability false and no approval metadata. All effective approval transitions require an active administrator, a reason and durable audit in the command transaction.
+
+| Current approval status | Permitted next state | Conditions |
+| --- | --- | --- |
+| PENDING | APPROVED | Administrator approves after review. |
+| PENDING | REJECTED | Administrator rejects the pending application. Availability remains false. |
+| APPROVED | SUSPENDED | Administrator revokes operational eligibility. Clear current approval metadata and disable availability atomically. |
+| REJECTED | APPROVED | Fresh administrator review. |
+| SUSPENDED | APPROVED | Administrator reinstatement review. |
+
+Other effective approval transitions are prohibited. On every entry to APPROVED, set the approval actor from the administrator principal and timestamp from the server in UTC. Leave availability false. Clear the current actor and timestamp when leaving APPROVED, and preserve prior values in the audit event. Rejection and suspension disable availability in the same command. See the [actor and state permissions](../api/AUTHORIZATION_MATRIX.md#mr-build-004-actor-and-state-permissions).
+
+Only an active authenticated DRIVER acting on their own APPROVED profile may set availability true. Require an explicit boolean. No vehicle, route or trip is required for the flag. Turning availability off closes admission to new demand and preserves existing commitments. Approval changes and availability use the same profile lock.
+
+MR-BUILD-004-C permits an active driver in any approval state to send `available=false`, including a genuine no-op if already false.
+
+A current-revision administrator request that repeats the current approval state leaves timestamps, revision and audit history intact.
+
+## Vehicle verification and activation
+
+MR4-D04 keeps one current capacity. Create a vehicle owned by the authenticated driver profile with type AUTO, verification PENDING, ordinary active flag true and no administrative hold. Accept a positive integer capacity. Use the same normalization as public driver registration and V1, with PostgreSQL-locale uppercase and trimming only outer ASCII space, horizontal tab, line feed, carriage return, form feed and vertical tab. Preserve internal separators and enforce canonical uniqueness globally.
+
+| Current verification status | Permitted next state | Actor and effect |
+| --- | --- | --- |
+| PENDING | VERIFIED | Active administrator independently establishes permitted capacity and vehicle eligibility. |
+| PENDING | REJECTED | Active administrator records a rejection. |
+| VERIFIED | REJECTED | Active administrator revokes verification and applies the operational handoff when trips exist. |
+| VERIFIED | PENDING | Eligible owner changes canonical registration or passenger capacity. Reset verification atomically. |
+| REJECTED | PENDING | Eligible owner makes a material correction and submits it for review. |
+
+An eligible owner can also correct a PENDING submission, which stays PENDING. Canonically equivalent inputs cause no reset. Direct REJECTED → VERIFIED is prohibited. An ordinary active/inactive change alone leaves verification intact. The current capacity is a submitted or otherwise unverified value outside VERIFIED. Independent verification establishes the current permitted value, which can differ from the submission. An administrator must assess actual permitted seating and vehicle eligibility using the approved operating process. Fictional demo fixtures establish software behavior only.
+
+To correct verified capacity, the administrator supplies a current revision and an explicit independently established capacity on a VERIFIED → VERIFIED write. Audit changed capacity and apply the future safety gate if the correction affects eligibility. An unchanged independently established count with no other effective change is a no-op. Keep assignment to PENDING on the owner correction path. When new evidence calls eligibility into question, an administrator can impose a hold while reviewing or revoke verification to REJECTED. A later eligible material owner correction can resubmit it as PENDING. A same-state request may accompany an independently valid hold change. The administrator PATCH rejects `active`.
+
+### Administrative safety holds
+
+MR4-D05 authorizes only an active administrator to impose or release a hold. Driver activation, owner edits and verification leave any hold in force. Release does not establish verified capacity or approve the driver. Vehicle eligibility requires current VERIFIED status, ordinary active status, correct ownership and no hold. See the [persisted representation](../database/DATA_DICTIONARY.md#v11-physical-contract) and [administrator PATCH](../api/API_CONTRACTS.md#mr-build-004-endpoint-reconciliation).
+
+## Trip and demand release gate
+
+MR4-D08 permits management in the trip-free increment. Before enabling ordinary trip or demand workflows, wire and verify the actual trip, booking, offer and segment integrations.
+
+- Reject incompatible material owner changes and voluntary deactivation while the vehicle has affected obligations. Assess administrator capacity corrections under the same safety rules. A safety decrease or revocation that makes continued use unsafe must take effect and trigger the operator handoff.
+- For suspension, verification revocation or a safety hold, lock the relevant profile or vehicle and affected trips in the [approved order](TRANSACTION_AND_LOCK_MATRIX.md#shared-order). Prevent new ineligible use, quote or offer acceptance and further boarding. Preserve confirmed reservations and recorded onboard parties until their explicit outcomes are applied.
+- Permit authorized safe alighting or closure by an authenticated assigned driver under the handoff rules. Give an authorized administrator the reconciliation path if the driver loses access. Record reasoned cancellation or interruption, invalidate affected pending offers, release only unused allocations exactly once, and keep passenger outcomes visible.
+- Standard trip scheduling, confirmation and start require an eligible approved driver and an active, VERIFIED, owned vehicle with no hold, plus applicable route, schedule, capacity, fare and busy-state checks. Demand group access and commitment additionally require available=true. Commitment still requires compatible eligible requests and atomic confirmed trip and offer creation. Ordinary availability changes do not revoke prior commitments.
+- Defer the driver dashboard until active trip, upcoming trip and outstanding stop counts can be derived from genuine trip and booking data.
+
+D keeps ordinary active changes on the owner path. Before trips are enabled, integrate the safety handoff with effective verification revocations and holds. Any future change to the administrator writable fields requires separate approval.
+
+The [readiness checklist](IMPLEMENTATION_READINESS_CHECKLIST.md#mr-build-004-and-trip-release-gates) and [planned safety tests](../requirements/ACCEPTANCE_CRITERIA.md#mr-build-004-planned-acceptance) govern enablement.
+
 ## Trip and stops
 
 | Operation | Allowed from | Preconditions and atomic result |
 | --- | --- | --- |
-| Create standard trip | New | Validate approved driver, verified owned vehicle, active route version, planned interval and draft fares. Reserve the planned interval, snapshot capacity and initialize segments. Set SCHEDULED / NOT_STARTED. |
-| Confirm standard trip | SCHEDULED / NOT_STARTED | Revalidate driver, vehicle, route, interval, capacity and priced pairs. Set CONFIRMED / NOT_STARTED and freeze fares. |
-| Commit demand trip | New | Apply the scheduling and confirmation checks plus demand-group and request validation. Persist a CONFIRMED / NOT_STARTED trip with fares and offers together. |
-| Start | CONFIRMED / NOT_STARTED | Recheck approval and verified capacity against the snapshot and absence of another active trip for its driver or vehicle. Set IN_PROGRESS / AT_STOP at origin. Record arrival. Origin departure time is set by the departure action. |
+| Create standard trip | New | Validate an approved driver, active verified owned vehicle without a hold, active route version, planned interval and draft fares. Reserve the planned interval, snapshot capacity and initialize segments. Set SCHEDULED / NOT_STARTED. |
+| Confirm standard trip | SCHEDULED / NOT_STARTED | Revalidate driver and vehicle eligibility, route, interval, capacity and priced pairs. Set CONFIRMED / NOT_STARTED and freeze fares. |
+| Commit demand trip | New | Apply the scheduling and confirmation checks plus driver availability, demand-group and request validation. Persist a CONFIRMED / NOT_STARTED trip with fares and offers together. |
+| Start | CONFIRMED / NOT_STARTED | Recheck driver and vehicle eligibility, verified capacity against the snapshot and absence of another active trip for its driver or vehicle. Set IN_PROGRESS / AT_STOP at origin. Record arrival. Origin departure time is set by the departure action. |
 | Arrive | IN_PROGRESS / BETWEEN_STOPS | Given the next route stop only, advance to its index and set AT_STOP. Record actual arrival. Parties due to alight remain onboard until drop-off. |
 | Alight, board, add walk-in or mark no-show | IN_PROGRESS / AT_STOP | Apply the booking rules below. Resolve all required alighting before new boarding. |
 | Depart | IN_PROGRESS / AT_STOP | Require a nonfinal stop and resolution of due alighting and all confirmed parties due to board here. Record departure and set BETWEEN_STOPS. Keep the departed stop index. |

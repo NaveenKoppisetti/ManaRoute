@@ -2,12 +2,14 @@
 
 Scope: one fictional rural corridor with intermediate stops, both directions and a bypass. Prove the normal reservation and demand-first flows with driver and admin operations. P1 is deferred. The approved policy and design baseline is in [MR-PLAN-003](../decisions/APPROVED_TECHNICAL_BASELINE.md). Implementation begins only when authorized.
 
+The current roadmap window is days 4–7. MR-BUILD-004 technical acceptance is complete as of 10 December 2026. Publication awaits separate authorization. Route versions, the Angular foundation and the CI foundation remain in this window. The day ranges are planning estimates. [Independent review](../../evidence/05-review/MR-BUILD-004-D.md#independent-developer-acceptance)
+
 | Days | Deliverable | Exit checks |
 | --- | --- | --- |
 | 1–3 | MR-BUILD-001 Spring Boot foundation and version pinning. Define local development and independent PostgreSQL verification. | Foundation checks below with genuine logs. |
-| 4–7 | MR-BUILD-002 identity and vehicle persistence, MR-BUILD-003 identity services and operator provisioning, then Angular and CI foundation, driver/vehicle approval and route versions. | T-AUTH, T-ROUTE and T-DB executed against PostgreSQL 17 where applicable. |
-| 8–14 | Trip schedule/confirm, OD fares, discovery, quotes, reservations, manifest, stop operations, walk-ins and exceptions. | T-SCHED, T-DISC, T-FARE, T-CAP, T-BOOK and T-STOP, including contention and rollback. |
-| 15–19 | Read-only demand groups, driver commitment, offers, expiry, atomic acceptance, admin fares and reports. | T-DEMAND includes competing offers, same effective expiry and matched outcomes. |
+| 4–7 | MR-BUILD-002 identity and vehicle persistence, MR-BUILD-003 identity and bootstrap, then MR-BUILD-004-A through D for reconciliation, early audit, driver and vehicle management, followed by route versions and the planned Angular and CI foundation. | T-AUTH, T-API, T-ROUTE and T-DB executed against PostgreSQL 17 where applicable. |
+| 8–14 | Trip schedule/confirm, OD fares, discovery, quotes, reservations, manifest, stop operations, walk-ins and exceptions. | T-SCHED, T-DISC, T-FARE, T-CAP, T-BOOK and T-STOP, including contention and rollback. Trip enablement requires MR4-D08 safety integration. |
+| 15–19 | Read-only demand groups, driver commitment, offers, expiry, atomic acceptance, admin fares and reports. | T-DEMAND includes competing offers, same effective expiry and matched outcomes. Demand enablement requires MR4-D08 safety integration. |
 | 20–23 | P0 OpenAPI/Postman, Playwright, mobile/accessibility, ten-client warm p95 and separate cold results. Prove full-stack local fallback. Verify cloud provider conditions and both live endpoints only when authorized. | Record T-API, T-E2E and T-RELEASE output, settings summary and local fallback instructions. |
 | 24–25 | Resolve priority defects, gather genuine competition evidence and obtain release review. | Approved scope and reproducible release. Git and hosting actions require separate authorization. |
 
@@ -15,7 +17,7 @@ Use synthetic actors, a three-seat vehicle, A→B→C→D with planned offsets, 
 
 ## MR-BUILD-001 — Spring Boot backend foundation
 
-**Plan only.** After separate authorization, build a minimal package-by-feature Spring Boot service for Java 21. Prove Maven, PostgreSQL 17 connectivity, Flyway infrastructure, Hibernate validation, an RFC 9457 error foundation, a minimal health probe, and a repeatable test loop. Domain migrations, auth/business endpoint implementation, the Angular application, broad CI setup, and deployment belong to later increments.
+**Status** — Implemented and published at `b2bc600`. The foundation established Java 21 and Maven, PostgreSQL 17 verification, Flyway infrastructure, Hibernate validation, RFC 9457 problems and a minimal health probe. The original scope and verification plan follow. [Build evidence](../../evidence/03-build/MR-BUILD-001.md) · [Test evidence](../../evidence/04-test/MR-BUILD-001.md)
 
 ### Prerequisites and planned changes
 
@@ -43,12 +45,26 @@ The Actuator health probe is operational and outside the 65 product API operatio
 
 ## MR-BUILD-002 — Identity and vehicle database foundation
 
-V1 implements the first three domain tables and their JPA mappings and repositories. This increment covers the V1 portion of T-DB. See [build evidence](../../evidence/03-build/MR-BUILD-002.md), [test evidence](../../evidence/04-test/MR-BUILD-002.md) and [review evidence](../../evidence/05-review/MR-BUILD-002.md).
+Implemented and published at `209a37e`. V1 implements the first three domain tables and their JPA mappings and repositories. This increment covers the V1 portion of T-DB. See [build evidence](../../evidence/03-build/MR-BUILD-002.md), [test evidence](../../evidence/04-test/MR-BUILD-002.md) and [review evidence](../../evidence/05-review/MR-BUILD-002.md).
 
 ## MR-BUILD-003 — Identity and JWT authentication
 
-**Status** — Independently verified on 9 December 2026 and ready for developer commit review. Publication is pending.
+**Status** — Independently verified and published at `a0cf18e`. The developer confirmed live GitHub `main` and the matching local `HEAD` and `origin/main`. Earlier evidence records the verification and pre-commit state at the time it was collected.
 
 Implements the five identity operations, current-account authorization, bounded single-instance throttling and the operator-only first-administrator command on V1. See the [backend guide](../../backend/README.md) and [build](../../evidence/03-build/MR-BUILD-003.md), [test](../../evidence/04-test/MR-BUILD-003.md) and [review](../../evidence/05-review/MR-BUILD-003.md) evidence.
 
-The developer independently passed all 50 automated tests, started the packaged JAR on disposable PostgreSQL, verified all five business operations and seven planned negative cases in Postman, and confirmed V1 and persisted data integrity. This verifies the identity portion of T-AUTH and the covered T-API and T-DB checks. Driver and vehicle onboarding, approval, verification and their owner and admin authorization checks belong to subsequent increments. Durable V7 audit recording, comprehensive dependency vulnerability scanning and the full P0 performance workload remain pending. Production operational security remains a release gate, and Mockito dynamic agent compatibility remains a maintenance item. See the [independent verification](../../evidence/04-test/MR-BUILD-003.md#independent-developer-acceptance) and [open items](../../evidence/05-review/MR-BUILD-003.md#remaining-release-gates-and-maintenance).
+The developer independently passed all 50 automated tests, started the packaged JAR on disposable PostgreSQL, verified all five business operations and seven planned negative cases in Postman, and confirmed V1 and persisted data integrity. This verifies the identity portion of T-AUTH and the covered T-API and T-DB checks. MR-BUILD-004 delivers driver and vehicle management and the early audit storage for administrator review. Transactional bootstrap auditing remains separately scoped. Comprehensive dependency vulnerability scanning, the full P0 performance workload and production operational security remain pending. Mockito dynamic agent compatibility remains a maintenance item. See the [independent verification](../../evidence/04-test/MR-BUILD-003.md#independent-developer-acceptance) and [open items](../../evidence/05-review/MR-BUILD-003.md#remaining-release-gates-and-maintenance).
+
+## MR-BUILD-004 — Driver and vehicle management
+
+The [architecture addendum](../decisions/MR-BUILD-004-ARCHITECTURE-ADDENDUM.md) is the decision record. All four increments below received separate authorization and are technically accepted.
+
+| Increment | Scope and exit evidence |
+| --- | --- |
+| MR-BUILD-004-A | Accepted architecture reconciliation and developer review of the proposed physical and wire contracts. Documentation only. |
+| MR-BUILD-004-B | Independently technically accepted on 9 December 2026. The developer passed all 64 tests on Java 21 and verified the packaged JAR, published identity operations, V1/V1.1 migration history and persisted defaults on disposable PostgreSQL 17. Evidence is reconciled. The work remains unstaged and Git publication is pending separate authorization. [Independent acceptance](../../evidence/04-test/MR-BUILD-004-B.md#independent-developer-acceptance) |
+| MR-BUILD-004-C | Independently technically accepted. The developer passed all 82 tests on Java 21 twice, completed the 24 numbered manual objectives, and verified PostgreSQL revisions and state, migration integrity, packaged startup and restart, and disposable runtime cleanup. [Independent acceptance](../../evidence/04-test/MR-BUILD-004-C.md#independent-developer-acceptance) |
+| MR-BUILD-004-D | Independently technically accepted on 10 December 2026. The developer accepted all four administrator operations after 102 passing tests, 36 of 36 selected packaged runtime scenarios, nine inspected audit events across two disposable sessions, and four of four restart checks. [Independent acceptance](../../evidence/04-test/MR-BUILD-004-D.md#independent-developer-acceptance) |
+| Final acceptance | Technical acceptance is complete for A through D, with zero confirmed blocking defects. The combined evidence covers regressions, PostgreSQL concurrency and rollback, packaged API smoke and database integrity. Git publication remains pending separate authorization. [Independent review](../../evidence/05-review/MR-BUILD-004-D.md#independent-developer-acceptance) |
+
+Implementation covers 14 of 65 P0 business APIs and four of 18 domain tables. All 14 implemented APIs are independently accepted. The work remains unstaged. The driver dashboard depends on genuine trip and booking data and remains outside this increment. A trip-free management release is possible. Enabling trip or demand workflows requires the [MR4-D08 eligibility and revocation proof](../architecture/IMPLEMENTATION_READINESS_CHECKLIST.md#mr-build-004-and-trip-release-gates). [Acceptance scope](ACCEPTANCE_CRITERIA.md#mr-build-004-planned-acceptance)

@@ -1,0 +1,375 @@
+openapi: 3.1.0
+info:
+  title: ManaRoute Driver Management API
+  version: 0.1.0
+  description: MR-BUILD-004-C owner operations. Each requires the current active DRIVER account.
+servers:
+  - url: http://localhost:8080
+    description: Local verification
+security:
+  - bearerAuth: []
+paths:
+  /api/v1/drivers/me:
+    get:
+      operationId: getMyDriverProfile
+      summary: Read the current driver's profile
+      description: Available in every approval state. The bearer principal determines the account.
+      responses:
+        '200':
+          $ref: '#/components/responses/Driver'
+        '401':
+          $ref: '#/components/responses/Authentication'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/Missing'
+        '500':
+          $ref: '#/components/responses/Internal'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /api/v1/drivers/me/availability:
+    patch:
+      operationId: changeMyAvailability
+      summary: Change the current driver's availability
+      description: Approval is required to enable availability. Every approval state can disable it. A permitted repeat retains the revision. Availability alone does not establish trip eligibility.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AvailabilityRequest'
+            example:
+              available: false
+      responses:
+        '200':
+          $ref: '#/components/responses/Driver'
+        '400':
+          $ref: '#/components/responses/Validation'
+        '401':
+          $ref: '#/components/responses/Authentication'
+        '403':
+          $ref: '#/components/responses/AvailabilityForbidden'
+        '404':
+          $ref: '#/components/responses/Missing'
+        '500':
+          $ref: '#/components/responses/Internal'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /api/v1/drivers/me/vehicles:
+    get:
+      operationId: listMyVehicles
+      summary: List the current driver's vehicles
+      description: Ascending vehicle ID order, including all ordinary active, verification and hold states. Drivers in all approval states can read this list.
+      responses:
+        '200':
+          description: Owned vehicles or an empty array.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/VehicleResponse'
+        '401':
+          $ref: '#/components/responses/Authentication'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/Missing'
+        '500':
+          $ref: '#/components/responses/Internal'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+    post:
+      operationId: registerMyVehicle
+      summary: Register an additional owned vehicle
+      description: Pending, approved and rejected drivers may register an AUTO. A new vehicle is pending, active, without an administrative hold, and starts at revision zero.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VehicleCreateRequest'
+            example:
+              registrationNumber: AP-00-DEMO-0003
+              passengerCapacity: 3
+      responses:
+        '201':
+          description: Vehicle created. There is no individual GET resource and no Location header is returned.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VehicleResponse'
+        '400':
+          $ref: '#/components/responses/Validation'
+        '401':
+          $ref: '#/components/responses/Authentication'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/Missing'
+        '409':
+          $ref: '#/components/responses/Duplicate'
+        '500':
+          $ref: '#/components/responses/Internal'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /api/v1/drivers/me/vehicles/{id}:
+    patch:
+      operationId: editMyVehicle
+      summary: Edit an owned vehicle
+      description: >
+        A changed canonical registration or passenger capacity sets verification to PENDING. Ordinary
+        activation alone preserves verification. Every owner edit preserves the administrative hold.
+        A suspended driver may only supply active=false, even if other requested values would be
+        unchanged. An effective patch advances the revision once. A genuine no-op keeps it.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/DecimalId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VehiclePatchRequest'
+            example:
+              registrationNumber: AP-00-DEMO-0004
+              passengerCapacity: 4
+              active: false
+      responses:
+        '200':
+          description: Current vehicle after the edit.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VehicleResponse'
+        '400':
+          $ref: '#/components/responses/Validation'
+        '401':
+          $ref: '#/components/responses/Authentication'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/Missing'
+        '409':
+          $ref: '#/components/responses/Duplicate'
+        '500':
+          $ref: '#/components/responses/Internal'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  headers:
+    NoStore:
+      description: Private management responses include no-store.
+      schema:
+        type: string
+      example: no-cache, no-store, max-age=0, must-revalidate
+  responses:
+    Driver:
+      description: Current driver profile.
+      headers:
+        Cache-Control:
+          $ref: '#/components/headers/NoStore'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/DriverResponse'
+    Validation:
+      description: VALIDATION_FAILED. Invalid path or body, unknown or duplicate member, trailing JSON, scalar coercion, or body over 8192 bytes.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Authentication:
+      description: AUTH_REQUIRED, INVALID_TOKEN or TOKEN_EXPIRED.
+      headers:
+        WWW-Authenticate:
+          schema:
+            type: string
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Forbidden:
+      description: ACCESS_DENIED for the account role or suspended-driver action.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    AvailabilityForbidden:
+      description: ACCESS_DENIED for the account role, or DRIVER_NOT_APPROVED for an unapproved driver trying to enable availability.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Missing:
+      description: RESOURCE_NOT_FOUND. An absent and a foreign private vehicle are indistinguishable.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Duplicate:
+      description: VEHICLE_ALREADY_EXISTS. The canonical registration is already in use.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Internal:
+      description: INTERNAL_ERROR. Unexpected failure, including an effective write at the maximum revision.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Unavailable:
+      description: TEMPORARILY_UNAVAILABLE, or RETRYABLE_TRANSACTION for recognized write contention.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+  schemas:
+    DecimalId:
+      type: string
+      pattern: '^[1-9][0-9]{0,18}$'
+      maxLength: 19
+      description: Positive signed BIGINT in canonical decimal notation, at most 9223372036854775807.
+      examples: ['1', '9007199254740993']
+    Revision:
+      type: string
+      pattern: '^(0|[1-9][0-9]{0,18})$'
+      maxLength: 19
+      description: Nonnegative signed BIGINT in canonical decimal notation, at most 9223372036854775807.
+      examples: ['0', '9007199254740993']
+    RegistrationInput:
+      type: string
+      minLength: 1
+      maxLength: 1024
+      description: Nonblank and at most 32 characters after PostgreSQL uppercase and the V1 outer ASCII whitespace trim.
+    Capacity:
+      type: integer
+      format: int32
+      minimum: 1
+      maximum: 2147483647
+      description: A positive integer JSON token. Fractional and string representations are rejected.
+    AvailabilityRequest:
+      type: object
+      additionalProperties: false
+      required: [available]
+      properties:
+        available:
+          type: boolean
+    VehicleCreateRequest:
+      type: object
+      additionalProperties: false
+      required: [registrationNumber, passengerCapacity]
+      properties:
+        registrationNumber:
+          $ref: '#/components/schemas/RegistrationInput'
+        passengerCapacity:
+          $ref: '#/components/schemas/Capacity'
+    VehiclePatchRequest:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      description: Supply at least one field. Omit a field to preserve its value. Explicit null values are rejected.
+      properties:
+        registrationNumber:
+          $ref: '#/components/schemas/RegistrationInput'
+        passengerCapacity:
+          $ref: '#/components/schemas/Capacity'
+        active:
+          type: boolean
+    DriverResponse:
+      type: object
+      required: [driverId, userId, approvalStatus, available, approvedAt, revision]
+      properties:
+        driverId:
+          $ref: '#/components/schemas/DecimalId'
+        userId:
+          $ref: '#/components/schemas/DecimalId'
+        approvalStatus:
+          type: string
+          enum: [PENDING, APPROVED, REJECTED, SUSPENDED]
+        available:
+          type: boolean
+        approvedAt:
+          type: [string, 'null']
+          format: date-time
+          description: UTC approval timestamp, or null.
+        revision:
+          $ref: '#/components/schemas/Revision'
+      examples:
+        - driverId: '1'
+          userId: '2'
+          approvalStatus: PENDING
+          available: false
+          approvedAt: null
+          revision: '0'
+    VehicleResponse:
+      type: object
+      required: [vehicleId, driverId, registrationNumber, passengerCapacity, verificationStatus, active, administrativeHold, revision]
+      properties:
+        vehicleId:
+          $ref: '#/components/schemas/DecimalId'
+        driverId:
+          $ref: '#/components/schemas/DecimalId'
+        registrationNumber:
+          type: string
+          maxLength: 32
+        passengerCapacity:
+          $ref: '#/components/schemas/Capacity'
+        verificationStatus:
+          type: string
+          enum: [PENDING, VERIFIED, REJECTED]
+        active:
+          type: boolean
+          description: Ordinary active preference, separate from verification and holds.
+        administrativeHold:
+          type: boolean
+          description: Independent administrator hold. Owner changes cannot clear it.
+        revision:
+          $ref: '#/components/schemas/Revision'
+      examples:
+        - vehicleId: '1'
+          driverId: '1'
+          registrationNumber: AP-00-DEMO-0002
+          passengerCapacity: 3
+          verificationStatus: PENDING
+          active: true
+          administrativeHold: false
+          revision: '0'
+    Problem:
+      type: object
+      required: [type, title, status, detail, instance, code, traceId]
+      properties:
+        type:
+          type: string
+          format: uri
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        instance:
+          type: string
+          format: uri
+        code:
+          type: string
+        traceId:
+          type: string

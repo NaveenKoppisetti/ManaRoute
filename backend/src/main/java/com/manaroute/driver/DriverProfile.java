@@ -47,6 +47,9 @@ public class DriverProfile {
     @Column(name = "approved_at")
     private Instant approvedAt;
 
+    @Column(name = "revision", nullable = false)
+    private long revision;
+
     @CreationTimestamp(source = SourceType.DB)
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
@@ -89,6 +92,39 @@ public class DriverProfile {
 
     public Instant getApprovedAt() {
         return approvedAt;
+    }
+
+    public long getRevision() {
+        return revision;
+    }
+
+    /** Apply an availability change to a profile locked by the owning transaction. */
+    void changeAvailability(boolean available) {
+        if (available && approvalStatus != ApprovalStatus.APPROVED) {
+            throw new IllegalStateException("Only approved drivers can become available.");
+        }
+        if (this.available != available) {
+            revision = Math.incrementExact(revision);
+            this.available = available;
+        }
+    }
+
+    boolean permitsApprovalChange(ApprovalStatus requested) {
+        return switch (approvalStatus) {
+            case PENDING -> requested == ApprovalStatus.APPROVED || requested == ApprovalStatus.REJECTED;
+            case APPROVED -> requested == ApprovalStatus.SUSPENDED;
+            case REJECTED, SUSPENDED -> requested == ApprovalStatus.APPROVED;
+        };
+    }
+
+    /** Apply an effective, validated administrator decision to the locked profile. */
+    void applyApproval(ApprovalStatus requested, UserAccount administrator, Instant now) {
+        revision = Math.incrementExact(revision);
+        approvalStatus = requested;
+        available = false;
+        boolean approved = requested == ApprovalStatus.APPROVED;
+        approvedBy = approved ? administrator : null;
+        approvedAt = approved ? now : null;
     }
 
     public Instant getCreatedAt() {

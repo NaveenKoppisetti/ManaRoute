@@ -28,3 +28,5 @@ The developer stated: “Approve all 11 technical decisions PD-01 through PD-11,
 4. **PD-09** — Live Angular and Spring Boot deployments remain objectives. Render and Neon are unverified candidates. Runnable full-stack Compose is the local fallback.
 
 Exact dependency versions and runtime settings will be confirmed at their respective implementation gates. See [remaining confirmations](PENDING_DEVELOPER_DECISIONS.md) and the [readiness checklist](../architecture/IMPLEMENTATION_READINESS_CHECKLIST.md).
+
+The [MR-BUILD-004 architecture addendum](MR-BUILD-004-ARCHITECTURE-ADDENDUM.md) records the 9 December 2026 approval of MR4-D01 through MR4-D08. It brings the planned audit table forward from V7 and adds driver and vehicle transition, review and safety rules. The original PD and ADR decisions remain the reference for unaffected scope.

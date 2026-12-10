@@ -43,7 +43,7 @@ Acceptance: Show relevant vehicle, route, planned pickup, delay and online closu
 ## US-009 — Driver availability (P0)
 As a driver, I want driver availability so that transportation coordination is reliable.
 
-Acceptance: Approved driver changes own status; no new demand while unavailable; existing trips not silently cancelled.
+Acceptance: An active driver may enable availability only on their own approved profile. Turning availability off closes admission to new demand and preserves existing commitments. See the [availability policy](../architecture/DOMAIN_STATE_MACHINES.md#driver-approval-and-availability).
 
 ## US-010 — Create trip (P0)
 As a driver, I want create trip so that transportation coordination is reliable.

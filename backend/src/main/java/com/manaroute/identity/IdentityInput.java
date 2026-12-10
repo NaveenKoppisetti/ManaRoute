@@ -3,6 +3,7 @@ package com.manaroute.identity;
 import java.nio.charset.StandardCharsets;
 
 import com.manaroute.common.api.ApiFailure;
+import com.manaroute.vehicle.RegistrationNumberNormalizer;
 import jakarta.validation.Validator;
 import jakarta.validation.constraints.Email;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -13,10 +14,12 @@ class IdentityInput {
 
     private final JdbcTemplate jdbc;
     private final Validator validator;
+    private final RegistrationNumberNormalizer registrations;
 
-    IdentityInput(JdbcTemplate jdbc, Validator validator) {
+    IdentityInput(JdbcTemplate jdbc, Validator validator, RegistrationNumberNormalizer registrations) {
         this.jdbc = jdbc;
         this.validator = validator;
+        this.registrations = registrations;
     }
 
     String email(String input) {
@@ -31,11 +34,7 @@ class IdentityInput {
     }
 
     String registrationNumber(String input) {
-        requireText(input, 1024, false);
-        String normalized = jdbc.queryForObject("SELECT upper(btrim(?, E' \\t\\n\\r\\f\\013'))",
-                String.class, input);
-        requireText(normalized, 32, false);
-        return normalized;
+        return registrations.normalize(input);
     }
 
     static void fullName(String input) {

@@ -20,7 +20,7 @@ All rows use BIGINT identity PK unless specified. Operational timestamps use TIM
 | trip_proposals | travel_request_id, trip_id and unique fare_quote_id FKs; status PENDING/ACCEPTED/REJECTED/EXPIRED/WITHDRAWN/SUPERSEDED, expires_at, timestamps; unique trip+request for one offer per committed trip and passenger request |
 | bookings | unique booking_reference, trip_id and trip_fare_id FKs; optional passenger_id, travel_request_id and unique fare_quote_id FKs by source; source ONLINE/WALK_IN, OD indices, optional actual_dropoff_index, seat_count, immutable unit fare/total/INR, status, created_by FK, optional agreement/board/drop/cancellation timestamps and reason, timestamps |
 | reports | reported_by, booking_id FKs, category FARE_OVERCHARGE/ROUTE_DEVIATION/OVERCROWDING/DRIVER_BEHAVIOR/OTHER, description, status OPEN/UNDER_REVIEW/RESOLVED/DISMISSED, optional resolver FK/note/time, created_at |
-| audit_logs | optional actor_user_id FK, action, entity_type, entity_id, safe metadata JSONB, created_at |
+| audit_logs | optional actor_user_id FK, action, entity_type, entity_id, safe metadata JSONB, created_at. MR4-D01 places this table in V1.1. |
 | idempotency_records | user_id FK, operation, idempotency_key, request_fingerprint, resource_type/id and bounded creation receipt, nullable only during an uncommitted claim; created_at; unique user+operation+key. Command owner completes the receipt before commit |
 | vehicle_locations (P1) | unique trip_id FK, latitude, longitude, accuracy_meters, recorded_at, received_at |
 | bus_schedules (P1) | route_id FK, operator_name, service_number, valid_from/until DATE, operating_days mask 1–127, information_source, verification_status, last_verified_at, is_active |
@@ -29,3 +29,22 @@ All rows use BIGINT identity PK unless specified. Operational timestamps use TIM
 **Inventory:** 18 P0 tables and three deferred P1 tables. Add trip_fares and derive candidate groups without demand_groups or demand_group_members under PD-05. Store idempotency only in idempotency_records. Segment rows carry capacity alone.
 
 **Enums:** Trip status SCHEDULED/CONFIRMED/IN_PROGRESS/COMPLETED/CANCELLED/INTERRUPTED, phase NOT_STARTED/AT_STOP/BETWEEN_STOPS/FINISHED. Booking status CONFIRMED/BOARDED/DROPPED_OFF/CANCELLED/NO_SHOW/INTERRUPTED. Use status and source checks in physical DDL.
+
+## V1.1 physical contract
+
+MR-BUILD-004-B implements this approved contract for early audit, revisions and administrative hold persistence. The [architecture addendum](../decisions/MR-BUILD-004-ARCHITECTURE-ADDENDUM.md#mr-build-004-b-engineering-approval) records the engineering approval.
+
+| Table and columns | Type, nullability and integrity |
+| --- | --- |
+| `driver_profiles.revision`, `vehicles.revision` | `BIGINT NOT NULL DEFAULT 0` with a nonnegative CHECK on each table. Existing V1 rows start at zero. The owning service increments once per effective change under lock and refuses overflow. An ordinary CHECK constrains the value range, while the service enforces monotonic changes. |
+| `vehicles.has_administrative_hold` | `BOOLEAN NOT NULL DEFAULT false`. Existing V1 vehicles start without a hold. Preserve `is_active` separately. Current hold actor and time can be recovered from audited changes, so this design needs no additional actor/time columns. |
+| `audit_logs.id` | `BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY`. |
+| `audit_logs.actor_user_id` | Nullable `BIGINT` FK to `users(id)` with `ON DELETE RESTRICT`. Enforce a non-null active administrator principal for the two management mutations in the owning service. Nullability permits separately approved system or operator commands. |
+| `audit_logs.action`, `audit_logs.entity_type` | `VARCHAR(64) NOT NULL` each, with nonblank CHECKs. Use stable server-selected identifiers. The service owns the action and target-type allowlists. |
+| `audit_logs.entity_id` | `BIGINT NOT NULL` with a positive CHECK. The pair `(entity_type, entity_id)` addresses different target tables. The mutating owner verifies that pair in its transaction. |
+| `audit_logs.metadata` | `JSONB NOT NULL` with a CHECK requiring a JSON object. For administrator changes, the service requires allowlisted `before` and `after` objects and a nonblank `reason` of at most 300 characters. Use only relevant state, revision, capacity, approval and hold fields. Exclude raw requests and unnecessary personal data, including full registration numbers from standard audit snapshots. |
+| `audit_logs.created_at` | `TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp()`. Server-generated at insertion and rendered in UTC. |
+
+The `idx_audit_logs_target_history` index covers `(entity_type, entity_id, created_at DESC, id DESC)`. The `idx_audit_logs_actor_history` index covers `(actor_user_id, created_at DESC, id DESC) WHERE actor_user_id IS NOT NULL` for actor history and reverse FK checks. Insertion timestamps and identity values support a stable read order without implying transaction commit order. The target resource and audit insert share one transaction. The application persistence path inserts only. Review production grants for append-only access and retention separately. Database-level immutability against privileged access requires separate enforcement and verification.
+
+For `DRIVER_APPROVAL_CHANGED` events targeting `DRIVER_PROFILE`, snapshots record approval status, availability, approval actor/time and revision. For `VEHICLE_ADMINISTRATION_CHANGED` events targeting `VEHICLE`, snapshots record verification status, capacity, ordinary active status, hold and revision. IDs and revisions in the snapshots are decimal strings. One event can describe multiple changed fields from the same command. The future owning service resolves and authorizes the actor and target.

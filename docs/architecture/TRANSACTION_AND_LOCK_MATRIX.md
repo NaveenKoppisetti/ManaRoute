@@ -34,6 +34,33 @@ For active policy checks, lock the profile/vehicle before the trip when changing
 | Revoke operational eligibility / Identity, Driver or Vehicle | Profile/vehicle as applicable, affected trips ascending | Apply the gate for new use in the same transaction and surface existing obligations for safety handoff. Account deactivation also prevents protected access. |
 | Apply GPS consent / latest position (P1, deferred) / Tracking | Trip | Recheck active consent and assignment. Accept newer samples only. |
 
+## MR-BUILD-004 commands
+
+MR4-D07 retains the global order and one owning READ COMMITTED transaction. No management command uses a keyed creation receipt. Validate authentication, role and syntax at the boundary. Evaluate mutable ownership, eligibility and revisions within the command. The details of no-op and revision handling follow the [review precondition](../api/API_DESIGN.md#mr-build-004-revision-precondition).
+
+MR-BUILD-004-C implements the first three commands below. Each sets a five-second PostgreSQL transaction-local lock timeout before taking the current driver's profile lock. Vehicle edits then lock a vehicle selected by both vehicle ID and the locked driver profile ID. Effective edits flush within the transaction for named uniqueness failure translation. Management reads use read-only transactions. D implements the two administrator commands with the same profile-first order and shared transaction-local timeout. The five-second timeout bounds lock waits.
+
+| Command / owner | Lock and command order | Atomic outcome |
+| --- | --- | --- |
+| Availability / Driver | Own profile → recheck approval and explicit flag | Apply the allowed change and advance the profile revision only on an effective write. |
+| Vehicle creation / Vehicle | Own profile → check actor state → normalize and insert | Insert with server-derived ownership and defaults. The database canonical unique constraint arbitrates conflicts across owners and public registration. |
+| Vehicle modification / Vehicle | Own profile → owner-scoped vehicle → evaluate canonical change, state and current revision | Apply ordinary active or material updates and any verification reset together. Advance the revision once. Hold remains unchanged. |
+| Driver approval / Driver | Target profile → check locked revision → approval transition → availability and metadata → audit | Effective status change, approval metadata, availability, revision and audit commit together. |
+| Vehicle verification / Vehicle | Resolve scalar owner ID without retaining stale entity state → lock profile → lock vehicle → check locked revision → verification, capacity and hold decisions → audit | Recheck ownership after acquiring the locks. Effective verification, capacity, hold, revision and audit commit together. |
+
+Each administrator command flushes the business mutation before calling the existing MANDATORY audit writer in the same transaction. PostgreSQL tests verified that an audit insert failure rolls back both kinds of flushed resource mutation. The writer validates identifiers and event shape. Current-revision no-ops preserve timestamps and audit history. Read-only queries need no pessimistic write locks. [PostgreSQL evidence](../../evidence/04-test/MR-BUILD-004-D.md)
+
+- **Duplicate registration.** Let `uq_vehicles_registration` decide canonical insert and edit races. The losing transaction rolls back before returning `VEHICLE_ALREADY_EXISTS`. An earlier existence check cannot certify uniqueness.
+- **Approval and availability.** Both serialize on the profile. Suspension winning first prevents a subsequent enable. An enable winning first advances the profile revision, so a suspension using the old review fails. A freshly reviewed suspension clears availability atomically.
+- **Verification and owner edit.** Both take profile then vehicle. An owner edit winning first advances the revision and defeats the old review, even if changes restore earlier values. A legal material edit after verification resets verification and keeps any hold.
+- **Concurrent administrator reviews.** The first effective write advances the revision. A second request with the old revision fails before state evaluation, with no audit for that rejected review.
+- **Hold and activation.** Serialize on the vehicle under the same profile lock. Ordinary activation changes the preference only. If it wins first and advances the revision, refresh the administrator review. An effective hold remains in force through subsequent driver edits.
+- **Database failures.** Roll back before mapping recognized lock timeout, deadlock and retryable contention failures to 503 `RETRYABLE_TRANSACTION`. Use 503 `TEMPORARILY_UNAVAILABLE` for classified availability failures and sanitized 500 `INTERNAL_ERROR` for unexpected failures. Revision rejection requires fresh review rather than automatic resubmission.
+
+Before trip or demand enablement, acquire affected trip rows in ascending order after the applicable profile and vehicle locks and before changing operational eligibility. Follow the existing dependent-row order for reconciliation. Trip-locked booking and boarding paths must not acquire upstream locks. The [safety release gate](DOMAIN_STATE_MACHINES.md#trip-and-demand-release-gate) applies to future activation of these workflows.
+
+Authentication still resolves the current active account and role at request time. An in-flight write revocation guarantee would require a shared account-lock order between role or account deactivation and the affected commands, before domain locks. That guarantee and exact account-lock position need future approval.
+
 ## Idempotency, read paths and failures
 
 1. Validate authentication, current access and request syntax before claiming. Scope the key by authenticated actor, stable operation name and Idempotency-Key. Hash a versioned canonical UTF-8 representation of operation, normalized path IDs and accepted typed command fields with SHA-256. Sort object keys, normalize DecimalIds, UTC instants and INR amounts, and canonicalize order-independent OD fare entries by boarding/dropping ID. Preserve semantically ordered lists and preserve distinctions such as null versus absent when meaningful. Exclude the key, server timestamps, trace data and transport metadata.

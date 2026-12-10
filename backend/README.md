@@ -1,6 +1,6 @@
 # ManaRoute backend
 
-MR-BUILD-001 established the Spring Boot foundation. MR-BUILD-002 added V1 identity and vehicle persistence. MR-BUILD-003 adds passenger and driver registration, JWT login, self profiles and an operator command to provision the first administrator. See the [approved baseline](../docs/decisions/APPROVED_TECHNICAL_BASELINE.md), [OpenAPI contract](../docs/api/identity.openapi.yaml) and [Postman collection](../tests/postman/MR-BUILD-003.postman_collection.json).
+MR-BUILD-001 established the Spring Boot foundation. MR-BUILD-002 added V1 identity and vehicle persistence. MR-BUILD-003 adds passenger and driver registration, JWT login, self profiles and an operator command to provision the first administrator. MR-BUILD-004-B implements the V1.1 persistence and transactional audit foundation. See the [approved baseline](../docs/decisions/APPROVED_TECHNICAL_BASELINE.md), [OpenAPI contract](../docs/api/identity.openapi.yaml) and [Postman collection](../tests/postman/MR-BUILD-003.postman_collection.json).
 
 ## Toolchain and configuration
 
@@ -40,9 +40,17 @@ V1 uses generated-always BIGINT keys, TIMESTAMPTZ, INTEGER capacity, VARCHAR(16)
 
 Registration inserts the user, then the profile and vehicle for a driver. One transaction owns each registration. BCrypt hashing happens within that transaction and adds to its duration. PostgreSQL arbitrates concurrent duplicates through `uq_users_email` and `uq_vehicles_registration`. After rollback the API maps those constraints to specific 409 problems. A new driver and vehicle have active flags and pending approval and verification, with driver availability disabled. The submitted capacity is pending independent verification. Self-profile PATCH uses the current account's row lock while applying field-level updates. Approval, verified capacity and trip eligibility belong to their respective future services. See the [database ownership map](../docs/database/DATABASE_DESIGN.md#cross-record-constraint-and-owner-map) and [authorization matrix](../docs/api/AUTHORIZATION_MATRIX.md).
 
+## V1.1 audit and revision foundation
+
+Flyway applies `V1_1__audit_foundation.sql` after V1. It adds `audit_logs`, nonnegative profile and vehicle revisions that start at zero, and an independent vehicle hold flag that starts false. An actual V1 installation upgrades in place and retains existing business data and timestamps. New registrations retain the published identity payloads and start with the same persistence defaults. [Physical contract](../docs/database/DATA_DICTIONARY.md#v11-physical-contract)
+
+Under the owning row lock, the narrow availability and ordinary vehicle active mutations increment once with `Math.incrementExact` on a change. An exhausted revision fails before a state change and a genuine no-op keeps its revision. Ordinary activation preserves the hold. The future management command services own authorization, policy transitions and the review precondition. `AuditWriter` joins their transaction with MANDATORY propagation and uses typed snapshots and insert-only persistence. Actor and target resolution stay with the owning command. Failed inserts propagate and abort that transaction.
+
+Use operational reasons without secrets or unnecessary personal data. A bounded free-text reason still needs safe entry practices. The application append path provides insert-only behavior. Production database privileges and retention require separate review. Identity operations, including bootstrap, leave `audit_logs` untouched in this increment.
+
 ## PostgreSQL test isolation
 
-`PostgresAuthTest` exercises the HTTP security chain, constraint races, onboarding rollback and operator provisioning on disposable PostgreSQL 17. `PostgresIdentityVehicleTest` starts a separate disposable PostgreSQL 17 instance with the default production migration path and entity scan. `PostgresFoundationTest` uses a separate Testcontainers database and explicitly adds the test-only migration location and probe entity scan. The repeatable `R__foundation_probe.sql` runs after versioned migrations, so its version cannot collide with production V1 or later versions. The probe entity lives outside the production entity scan. All integration suites use Hibernate validation during normal startup. The probe fixture and JWT test settings are absent from the production JAR.
+`PostgresAuthTest` exercises the HTTP security chain, constraint races, onboarding rollback and operator provisioning on disposable PostgreSQL 17. `PostgresIdentityVehicleTest` starts a separate disposable PostgreSQL 17 instance with the default production migration path and entity scan. `PostgresFoundationTest` uses a separate Testcontainers database with a test-only migration location and probe entity scan. The repeatable `R__foundation_probe.sql` runs after both production migrations. The probe entity lives outside the production entity scan. `PostgresV1UpgradeTest` applies V1 alone with Flyway before loading fixture data and upgrading the same database. `PostgresAuditFoundationTest` uses a separate container for typed event, constraints, persistence and real rollback verification. Application startup checks use Hibernate validation. The probe fixture and JWT test settings are absent from the production JAR.
 
 ## Identity API
 
@@ -67,6 +75,12 @@ Configured origins can preflight only the supported identity paths and methods. 
 
 The limiter checks the socket address before parsing JSON and checks the normalized email before BCrypt work. A fixed window starts on the first attempt for a key. The limiter expires entries on subsequent access and returns 429 with Retry-After. A saturated bucket can temporarily deny new legitimate identifiers until an entry expires. A backward clock adjustment cannot shorten an active window. Account buckets store pseudonymous SHA-256 email digests in memory. Counters reset on restart, are shared by users behind one source IP and are local to a single instance. A reverse proxy can make clients share its connection address. Do not enable forwarded headers to bypass that behavior without verifying deployment trust.
 
+## Driver and vehicle management
+
+MR-BUILD-004-C implements `GET /api/v1/drivers/me`, `PATCH /api/v1/drivers/me/availability`, `GET` and `POST /api/v1/drivers/me/vehicles`, and `PATCH /api/v1/drivers/me/vehicles/{id}`. Each requires an active DRIVER and derives ownership from the persisted account. The management DTOs carry decimal-string IDs and revisions. Ordinary owner edits preserve administrative holds. Material vehicle edits reset verification to PENDING. A suspended driver's only vehicle PATCH is `active=false` without additional fields.
+
+Writes lock the owning driver profile before any vehicle and use a five-second transaction-local PostgreSQL lock timeout. Effective edits advance the revision once. A no-op keeps the revision and update timestamp. Additional vehicles use the same canonical registration normalization as public driver registration. All five identity business operations keep their published contracts. The accepted identity and owner baseline covers 10 of 65 P0 business operations and four of 18 production domain tables. [OpenAPI](../docs/api/driver-management.openapi.yaml) · [Local Postman collection](../tests/postman/MR-BUILD-004-C.postman_collection.json) · [Execution evidence](../evidence/04-test/MR-BUILD-004-C.md)
+
 ## Local runtime secrets and JWT rotation
 
 Use a disposable PostgreSQL 17 database for verification. In a local zsh session, export its DB_URL and DB_USERNAME, then read DB_PASSWORD from a hidden prompt or use a secrets manager. Disable shell tracing before handling secret values. The following settings create a local key without displaying it or placing its value in shell history. Spring reads the process environment. The repository example contains placeholders.
@@ -88,6 +102,14 @@ For live configuration, inject the key map and database inputs from the authoriz
 2. Switch the active signing ID and restart with both verification keys still present. Record the last previous-key issuance time.
 3. Retain the previous key for at least 30 minutes from its last issuance at zero skew. Remove it from the map and restart. For a suspected compromise, remove it immediately, replace the active ID if needed and require reauthentication.
 
+## Administrator management
+
+MR-BUILD-004-D adds two administrator queues and two review commands. Each requires a currently active ADMIN. Driver queues require an approval filter. Vehicle queues accept optional driver and verification filters and include held and inactive matches. Queues use ascending IDs, default page 0 and size 20, with a maximum size of 100.
+
+The two PATCH requests require a valid reason and the current decimal-string `expectedRevision`. Effective changes advance the revision once and commit with one administrator audit event. Stale commands return 409. A current-revision no-op preserves state and audit history. Vehicle verification and hold are separate controls. The driver remains responsible for ordinary `active` status. Review in this implementation uses synthetic demonstration data.
+
+The developer independently technically accepted all four administrator APIs on 10 December 2026, with 102 passing tests and 36 of 36 selected packaged scenarios. The backend implements 14 of 65 P0 business APIs and four of 18 domain tables. All 14 APIs are independently accepted. MR-BUILD-004 technical acceptance is complete and publication awaits separate authorization. [Administrator OpenAPI](../docs/api/admin-management.openapi.yaml) · [Postman collection](../tests/postman/MR-BUILD-004-D.postman_collection.json) · [Independent verification](../evidence/04-test/MR-BUILD-004-D.md#independent-developer-acceptance)
+
 ## First administrator
 
 Use a protected operator shell or one-shot job with the intended database and JWT settings already supplied. The command runs with no HTTP listener. Its database role must be able to lock the users table and write the account. Inject `BOOTSTRAP_ADMIN_EMAIL` and `BOOTSTRAP_ADMIN_PASSWORD` for the command only. Email is normalized as in registration and the supplied password must pass the same validation.
@@ -107,7 +129,7 @@ For example, from the backend directory in zsh, use a subshell to remove the one
 
 The READ COMMITTED transaction takes `LOCK TABLE users IN EXCLUSIVE MODE` before checking for an existing administrator or email. A new account's BCrypt hash is computed while the lock is held. The initial active account uses the display name Administrator, which the account can change through its self profile. A repeat succeeds for the same normalized account and preserves its original credentials and active state. An inactive administrator remains inactive. A different administrator or existing passenger/driver email causes the command to fail. Normal service startup does not register the command service. Remove any external secret-store bindings and one-shot job configuration after successful provisioning. See [PostgreSQL 17 table locking](https://www.postgresql.org/docs/17/sql-lock.html).
 
-Successful creation emits a credential-free application log after commit. Durable audit recording depends on V7's approved `audit_logs` table and remains open. The proposed V7 follow-up is to insert the bootstrap audit event in the same transaction as future first-admin creation. If provisioning predates V7, reconcile it through an explicitly dated operator attestation if approved. An attestation must use its actual recording time.
+Successful creation emits a credential-free application log after commit. Durable audit recording remains open for bootstrap. MR4-D01 moves the planned audit table to V1.1. A future, separately authorized transactional bootstrap integration can append an operator-attributed event with no authenticated user actor. Any approved attestation for earlier provisioning must use its actual recording time. See the [bootstrap recommendation](../docs/decisions/MR-BUILD-004-ARCHITECTURE-ADDENDUM.md#durable-audit-and-bootstrap).
 
 ## Resolved versions
 
@@ -141,4 +163,4 @@ curl --fail --silent --show-error http://127.0.0.1:8080/actuator/health
 curl --silent --show-error -i http://127.0.0.1:8080/actuator/env
 ~~~
 
-Run the HTTP commands from a second terminal. Expect HTTP 200 with `{"status":"UP"}` for health and HTTP 403 for the denied path. Inspect `public.flyway_schema_history` and `information_schema.tables` in the disposable database, then restart the JAR against that database and confirm the same successful V1 history row. Run the [Postman collection](../tests/postman/MR-BUILD-003.postman_collection.json) in the collection runner with local fictional variables, a fresh disposable database and a generated test signing key. See the [MR-BUILD-003 test evidence](../evidence/04-test/MR-BUILD-003.md).
+Run the HTTP commands from a second terminal. Expect HTTP 200 with `{"status":"UP"}` for health and HTTP 403 for the denied path. Inspect `public.flyway_schema_history` and `information_schema.tables` in the disposable database. Expect successful versions `1` and `1.1`, four production domain tables, and an empty audit table during identity-only verification. Restart the JAR and confirm both history rows are identical. Run the [identity Postman collection](../tests/postman/MR-BUILD-003.postman_collection.json) with fictional variables, a fresh disposable database and a generated test signing key. See the [MR-BUILD-004-B test evidence](../evidence/04-test/MR-BUILD-004-B.md).

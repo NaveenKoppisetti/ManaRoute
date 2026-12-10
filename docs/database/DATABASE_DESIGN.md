@@ -1,6 +1,6 @@
 # PostgreSQL design — approved logical specification
 
-PostgreSQL 17, BIGINT identity, TIMESTAMPTZ/Instant UTC, NUMERIC(12,2)/BigDecimal, enum values with checks, Flyway and Hibernate validation. Use READ COMMITTED plus pessimistic locks. The [dictionary](DATA_DICTIONARY.md) defines 18 P0 tables and three deferred P1 tables. MR-BUILD-002 implements [V1 for identity and vehicles](../../backend/src/main/resources/db/migration/V1__identity_and_vehicles.sql).
+PostgreSQL 17, BIGINT identity, TIMESTAMPTZ/Instant UTC, NUMERIC(12,2)/BigDecimal, enum values with checks, Flyway and Hibernate validation. Use READ COMMITTED plus pessimistic locks. The [dictionary](DATA_DICTIONARY.md) defines 18 P0 tables and three deferred P1 tables. Implemented tables are `users`, `driver_profiles`, `vehicles` and `audit_logs` across V1 and V1.1. Flyway's history table is infrastructure metadata.
 
 ## Integrity and history
 
@@ -17,7 +17,7 @@ The following contract supplements individual PK, FK, UNIQUE, and CHECK specific
 
 | Invariant | Database constraint or transactional owner |
 | --- | --- |
-| Driver account and profile, approval role, vehicle ownership and permitted capacity | Unique profile user FK and vehicle-to-driver FK; composite FK trips(vehicle_id, driver_id) → vehicles(id, driver_id). Identity enforces account role. Trip and Demand verify current eligibility, schedule overlap, verified capacity, and snapshot agreement under driver/vehicle/trip locks. |
+| Driver account and profile, approval role, vehicle ownership and permitted capacity | Unique profile user FK and vehicle-to-driver FK, with future composite FK trips(vehicle_id, driver_id) → vehicles(id, driver_id). Identity enforces account role. Driver and Vehicle enforce transitions and compare locked review revisions. Trip and Demand verify current eligibility, including administrative hold, schedule overlap, verified capacity and snapshot agreement under driver/vehicle/trip locks. |
 | Route family and stop history | Unique routes(route_code, version), partial unique active family and unique stops(route_id, sequence) and (route_id, location_id). Route enforces retained version 1, active-location revalidation, ordered contiguous indices/offsets, and immutable used versions with atomic family activation. |
 | Trip phase and segments | Trip predecessor checks and forward-only stop events, including exactly one arrival/departure for each trip/stop. Unique trip+segment and bounds checks. Trip creates all segments with matching trip snapshot; Booking/Trip serialize reservation, alighting, onboard sum, status, and exact-once release under trip lock. |
 | Reference fare dates and OD | Composite route/stop FKs for both ends, ordered index and amount checks. Fare owns half-open, non-overlapping intervals and preservation of source and accepted snapshots under the route family lock. |
@@ -36,6 +36,21 @@ Start with unique indexes and access-path indexes for route/stop lookup, active 
 
 ## Flyway sequence and validation
 
-Approved migration ordering: V1 identity/vehicles; V2 locations, route versions and stops; V3 trips, segments and events; V4 trip/reference fares and quotes; V5 travel requests/proposals; V6 bookings; V7 reports/audit plus shared idempotency; optional later GPS and bus migrations. Create dependent FKs, constraints and minimum indexes in the migration that introduces each table. Apply the full P0 chain before enabling any dependent writes. Validate a fresh migration and restart, checksums, FK/uniqueness/check constraints and migration integrity. Never edit applied versions.
+MR4-D01 revises the migration order as follows. The P0 logical inventory stays at 18 tables.
+
+| Version | Inventory |
+| --- | --- |
+| V1 | Identity and vehicles. Published SQL remains byte-for-byte intact. |
+| V1.1 | Early audit foundation, explicit profile and vehicle revisions, and the independent administrative hold. [Physical contract](DATA_DICTIONARY.md#v11-physical-contract) |
+| V2 | Locations, route versions and stops |
+| V3 | Trips, segments and events |
+| V4 | Trip and reference fares and quotes |
+| V5 | Travel requests and proposals |
+| V6 | Bookings |
+| V7 | Reports and shared idempotency records |
+
+Later GPS and bus migrations remain optional. Create dependent FKs, constraints and minimum indexes with the migration that introduces each table. Each write needs its dependent migrations before enablement. Driver and vehicle administration requires V1.1 and transactional auditing. Trip and demand workflows require their full migration dependencies and the [MR4-D08 integration gate](../architecture/DOMAIN_STATE_MACHINES.md#trip-and-demand-release-gate). Validate fresh migration, upgrade from V1, restart, checksums and integrity constraints. Preserve applied versions.
+
+The repository uses `classpath:db/migration` with Flyway's standard naming. Flyway 12.11.0 applied `V1_1__audit_foundation.sql` as version `1.1` after V1 on a fresh install and on an actual V1 upgrade. V1 retained checksum `-449873355` and repeated startup kept migration history intact. [V1.1 migration](../../backend/src/main/resources/db/migration/V1_1__audit_foundation.sql) · [MR-BUILD-004-B execution evidence](../../evidence/04-test/MR-BUILD-004-B.md)
 
 Keep synthetic fixtures in a demo profile, e.g. A→B→C→D offsets 0, 10, 20, 35 minutes, with a bypass A→D and reverse route as separate directions. Example fares A→B ₹15, B→C ₹15, A→C ₹25 are fictional. Exercise normal services for demo writes. Never seed production credentials or print private contact data. See [test coverage](../requirements/TRACEABILITY_MATRIX.md).

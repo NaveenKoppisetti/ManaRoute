@@ -22,3 +22,5 @@
 - BR-020: Preserve historical records.
 
 All write operations enforce applicable rules in the backend; database constraints supplement service validation.
+
+For BR-001, BR-002 and BR-015, MR4-D02 through MR4-D05 require current driver approval and an active, verified, owned vehicle with no administrative hold for operational eligibility. Demand additionally requires driver availability. Availability alone preserves existing commitments. For BR-007 and BR-020, MR4-D07 and MR4-D08 require atomic audit of effective administrator decisions and an explicit safety handoff that preserves passenger obligations and history. [Driver and vehicle states](../architecture/DOMAIN_STATE_MACHINES.md#driver-approval-and-availability) · [Trip and demand release gate](../architecture/DOMAIN_STATE_MACHINES.md#trip-and-demand-release-gate)

@@ -80,22 +80,26 @@ class PostgresIdentityVehicleTest {
     }
 
     @Test
-    void migratesOnlyTheProductionSchemaAndValidatesAllThreeEntities() {
+    void migratesOnlyTheProductionSchemaAndValidatesAllFourEntities() {
         assertThat(jdbc.queryForObject("SHOW server_version_num", Integer.class)).isBetween(170000, 179999);
         assertThat(jdbc.queryForList("""
                 SELECT table_name FROM information_schema.tables
                  WHERE table_schema = 'public' AND table_type = 'BASE TABLE'
-                """, String.class)).containsExactlyInAnyOrder("users", "driver_profiles", "vehicles",
+                """, String.class)).containsExactlyInAnyOrder("users", "driver_profiles", "vehicles", "audit_logs",
                 "flyway_schema_history");
-        assertThat(migrationHistory(jdbc)).singleElement().satisfies(row -> assertThat(row)
-                .containsEntry("version", "1")
-                .containsEntry("script", "V1__identity_and_vehicles.sql")
-                .containsEntry("success", true));
+        assertThat(migrationHistory(jdbc)).satisfiesExactly(
+                row -> assertThat(row).containsEntry("version", "1")
+                        .containsEntry("script", "V1__identity_and_vehicles.sql")
+                        .containsEntry("checksum", -449873355)
+                        .containsEntry("success", true),
+                row -> assertThat(row).containsEntry("version", "1.1")
+                        .containsEntry("script", "V1_1__audit_foundation.sql")
+                        .containsEntry("success", true));
         assertThat(entityManagerFactory.getProperties().get("hibernate.hbm2ddl.auto")).isEqualTo("validate");
         assertThat(entityManagerFactory.getMetamodel().getEntities())
                 .extracting(entity -> entity.getJavaType().getName())
                 .containsExactlyInAnyOrder(UserAccount.class.getName(), DriverProfile.class.getName(),
-                        Vehicle.class.getName());
+                        Vehicle.class.getName(), "com.manaroute.audit.AuditLog");
     }
 
     @Test
@@ -103,16 +107,21 @@ class PostgresIdentityVehicleTest {
         var constraints = jdbc.queryForList("""
                 SELECT conname, pg_get_constraintdef(oid) AS definition
                   FROM pg_constraint
-                 WHERE conrelid IN ('users'::regclass, 'driver_profiles'::regclass, 'vehicles'::regclass)
+                 WHERE conrelid IN ('users'::regclass, 'driver_profiles'::regclass, 'vehicles'::regclass,
+                                    'audit_logs'::regclass)
                    AND contype IN ('p', 'u', 'c', 'f')
                 """);
         assertThat(constraints).extracting(row -> row.get("conname")).containsExactlyInAnyOrder(
                 "pk_users", "uq_users_email", "ck_users_email_normalized", "ck_users_role",
                 "pk_driver_profiles", "uq_driver_profiles_user", "fk_driver_profiles_user",
                 "fk_driver_profiles_approver", "ck_driver_profiles_approval_status",
+                "ck_driver_profiles_revision_nonnegative",
                 "pk_vehicles", "uq_vehicles_registration", "uq_vehicles_id_driver", "fk_vehicles_driver",
                 "ck_vehicles_registration_normalized", "ck_vehicles_type", "ck_vehicles_passenger_capacity",
-                "ck_vehicles_verification_status");
+                "ck_vehicles_verification_status", "ck_vehicles_revision_nonnegative",
+                "pk_audit_logs", "fk_audit_logs_actor", "ck_audit_logs_action_nonblank",
+                "ck_audit_logs_entity_type_nonblank", "ck_audit_logs_entity_id_positive",
+                "ck_audit_logs_metadata_object");
         assertThat(constraints).contains(Map.of("conname", "uq_vehicles_id_driver",
                 "definition", "UNIQUE (id, driver_id)"));
         assertThat(jdbc.queryForList("""
@@ -123,16 +132,16 @@ class PostgresIdentityVehicleTest {
                 .anySatisfy(index -> assertThat(index).contains("(driver_id, id)"));
         assertThat(jdbc.queryForObject("""
                 SELECT count(*) FROM information_schema.columns
-                 WHERE table_schema = 'public' AND table_name IN ('users', 'driver_profiles', 'vehicles')
+                 WHERE table_schema = 'public' AND table_name IN ('users', 'driver_profiles', 'vehicles', 'audit_logs')
                    AND column_name = 'id' AND data_type = 'bigint' AND is_nullable = 'NO'
                    AND identity_generation = 'ALWAYS'
-                """, Integer.class)).isEqualTo(3);
+                """, Integer.class)).isEqualTo(4);
         assertThat(jdbc.queryForObject("""
                 SELECT count(*) FROM information_schema.columns
-                 WHERE table_schema = 'public' AND table_name IN ('users', 'driver_profiles', 'vehicles')
+                 WHERE table_schema = 'public' AND table_name IN ('users', 'driver_profiles', 'vehicles', 'audit_logs')
                    AND column_name IN ('created_at', 'updated_at', 'approved_at')
                    AND data_type = 'timestamp with time zone'
-                """, Integer.class)).isEqualTo(7);
+                """, Integer.class)).isEqualTo(8);
     }
 
     @Test
@@ -183,6 +192,7 @@ class PostgresIdentityVehicleTest {
             assertThat(profile.getUser().getId()).isEqualTo(user.getId());
             assertThat(profile.getApprovalStatus()).isEqualTo(ApprovalStatus.APPROVED);
             assertThat(profile.isAvailable()).isTrue();
+            assertThat(profile.getRevision()).isZero();
             assertThat(profile.getApprovedBy().getRole()).isEqualTo(UserRole.ADMIN);
             assertThat(profile.getApprovedAt()).isEqualTo(approvedAt);
             assertThat(profile.getCreatedAt()).isNotNull().isEqualTo(profile.getUpdatedAt());
@@ -200,6 +210,8 @@ class PostgresIdentityVehicleTest {
             assertThat(vehicle.getPassengerCapacity()).isEqualTo(3);
             assertThat(vehicle.getVerificationStatus()).isEqualTo(VerificationStatus.PENDING);
             assertThat(vehicle.isActive()).isTrue();
+            assertThat(vehicle.getRevision()).isZero();
+            assertThat(vehicle.hasAdministrativeHold()).isFalse();
             assertThat(vehicle.getCreatedAt()).isNotNull().isEqualTo(vehicle.getUpdatedAt());
             assertThat(vehicles.findByRegistrationNumber("MR-MISSING")).isEmpty();
             assertThat(vehicles.findAllByDriver_IdOrderByIdAsc(profile.getId())).extracting(Vehicle::getId)
@@ -292,10 +304,10 @@ class PostgresIdentityVehicleTest {
         assertRequiredColumns("users", fleet.user().getId(),
                 "full_name", "email", "password_hash", "role", "is_active", "created_at", "updated_at");
         assertRequiredColumns("driver_profiles", fleet.profile().getId(),
-                "user_id", "approval_status", "is_available", "created_at", "updated_at");
+                "user_id", "approval_status", "is_available", "created_at", "updated_at", "revision");
         assertRequiredColumns("vehicles", fleet.vehicle().getId(),
                 "driver_id", "registration_number", "vehicle_type", "passenger_capacity", "verification_status",
-                "is_active", "created_at", "updated_at");
+                "is_active", "created_at", "updated_at", "revision", "has_administrative_hold");
     }
 
     @Test
